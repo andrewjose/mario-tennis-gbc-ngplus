@@ -305,3 +305,13 @@ k is in eighths: 10/8 = 1.25 × (remaining / earned). Division is repeated 24-bi
 - `NewGamePlus` called directly: E = 7019+6669, arm A2 → cycle 1, AI 0, k = 31 (×3.9); 3737+3471, A3 → AI 1, k = 67; 27669×2 → k = 8; 500+100 → k = 128; arm A1 → no reset.
 - Andrew's save (`Mario_Tennis_USA.sav`, file 1: AJ Lv39 / 6956 EXP, partner MikelC Lv5 / 196 EXP): in-game SELECT ×2 + A → `C88A=1`, `C88C=68` (×8.5), dorm start. The converter gives the same k, and its output boots to the dorm with `LV39 00:00`.
 - Chime: `rst $08` calls logged by hooking `0008` for 18 taps covering arm, double arm, wrap-around, disarm by D-pad and the top row; all as designed. The audio itself wasn't checked by ear.
+
+## v0.5: EXP step per cycle
+- `CalcExpK` removed; `C88C` is no longer written or read (v0.4 files may have a value there; it's ignored).
+- `BoostHL` (`1E:7B70`): skip if `C36C` >= 3 or `C88A` = 0; else k = 8 + 2 × min(`C88A`, 12) eighths; hl = min(FFFF, hl × k >> 3). Tested on 45 (cycle, pool) pairs incl. overflow and Exhibition. Ranking match vs Pam: cycle 1 win 110 → 137; cycle 4 (AI on, 106) → 212; cycle 1 loss 6 → 7.
+- Converter: prints `x(1 + 0.25 × cycle)`; writes no multiplier byte.
+
+### Match EXP formula (1E:6600-66A9, 6851, 66D2)
+- Performance: `1E:6851`. Bracket c = table `1E:695B` [0,1,2,3,4,4,5,5,6,6][level / 10] (level from `DF95`; doubles average both players via WRAM banks 5/7, `1E:6901`), capped at 6. Sum of counter × table[c]: `C8EC` × `67D7` [2,3,4,5,6,7,8]; `C8C0`/`C8D0` × `67DF` [1,2,4,8,12,16,20]; `C8C1`/`C8D1` × `67E7` [1,2,3,6,9,12,15]; `C8C2`/`C8D2` × `67EF` [1..7]; `C8C3`/`C8D3` and `C8C4`/`C8D4` × [1,2,3,3,4,4,5]. Skipped when `DF78` >= 4; the second half is skipped when `C8A6` = 9.
+- Matchup factor: `1E:68DC` on `CA3C` (low nibble 3 → +1, high nibble 1 → +1): one hit ×1.5, both ×2.
+- First-win bonus: `1E:66D2`, only if the `6CD1` flag check (`249F`) says not yet earned. Word table by `C8F6` (pointers at `66F7`): singles `6707` [0,70,80,90,100,0,120,150,200,250,0,300,0,0,0,0,350,400,450,500,0,0,800,800,800], doubles `6739` [0,0,120,150,200,0,0,250,300,350,0,0,0,500,0,0,0,600,700,800,0,0,1000,1000,1000], type 2 `676B` [50,100,200,…,300,400,500], indexed by `C8F7` (`6CF6` adds 2 past index $1A by event flag).

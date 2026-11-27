@@ -87,3 +87,8 @@ Results: the opponent's stats and AI values come out bumped exactly as designed,
 - Both characters at Lv99 with a big pool: holding A drains it and the game moves on.
 - Andrew's own save (AJ Lv39, MikelC Lv5): in-game SELECT ×2 + A gives cycle 1, ×8.5. The converter gives the same, and the converted file loads into the dorm.
 - Chimes: the sound calls fire in the right order for every tap pattern, and stay silent off the tour-file row. Not checked by ear.
+
+## v0.5: linear EXP step instead of a calibrated multiplier
+**How the game pays EXP** (found while tuning): a match pays (a) a first-win bonus per match, paid only the first time you beat it: singles 70 to 800, doubles 120 to 1,000, tournaments 50 to 700; plus (b) performance points from in-match counters, each multiplied by a factor from your level bracket (0-9, 10-19, 20-29, 30-39, 40-59, 60-79, 80-99), 4 to 20 times larger in the top bracket than the bottom; plus (c) a ×1.5/×2 for some matchups. Opponent stats don't matter. So NG+ already pays more than the first run: the story flags reset, so every first-win bonus comes back, and you sit in a higher bracket.
+
+**Why the change.** The v0.4 formula assumed you level both characters evenly. Andrew levels only his main, so it computed ×8.5, far too much. Andrew chose a simple linear step instead: ×(1 + 0.25 × cycle), capped at ×4 (cycle 12). It's computed from the NG+ count at payout time, so no extra save byte is needed and old NG+ files get it automatically.

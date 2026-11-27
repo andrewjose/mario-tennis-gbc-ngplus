@@ -43,3 +43,6 @@ The reset happens as soon as the file loads, and the game saves it straight away
   - the second SELECT tap plays one beep: New Game+ is ready
   - the third tap plays two beeps: New Game+ with the smarter opponents
   - a fourth tap plays the "back" sound: cancelled
+
+## Changed in v0.5: a gentler, predictable EXP boost
+v0.4 worked out a boost from your save, and for a typical file it came out far too generous (8.5 times normal EXP). v0.5 replaces it with a simple rule: each New Game+ cycle adds a quarter. Cycle 1 earns 1.25 times normal EXP, cycle 2 earns 1.5 times, cycle 3 earns 1.75 times, up to 4 times. The game already pays more EXP at higher levels and pays each match's first-win bonus again in a new story, so New Game+ levels you up faster than the first run did even before this boost.

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.5 — 2026-11-26
+- **EXP boost is now linear per cycle:** ×(1 + 0.25 × NG+ cycle), capped at ×4 from cycle 12. Replaces v0.4's save-calibrated multiplier, which gave ×8.5 on a main-only file. Read from the NG+ count at payout time; `C88C` no longer used.
+- Chime unchanged from v0.4.
+- Patched ROM CRC32 `4A933C38`.
+- Docs: how the game pays EXP (first-win bonus per match, level-bracket performance points, matchup factor).
+
 ## v0.4 — 2026-11-26
 - **EXP multiplier on NG+ files** so both characters reach Lv99 around the end of one NG+ run. Set when NG+ starts from the EXP both characters earned on the first run: `ceil(10 × (55338 − E) / E)` eighths, clamped ×1..×16, stored at `C88C`. Applied to match payouts (`1E:6695`) and accumulated/Transfer Pak payouts (`1E:6B40`). Exhibition untouched.
 - **Arming chime** on the main menu's Mario Tour row: SELECT ×2 = one "decide" beep, ×3 = two beeps, a fourth tap = "back" sound.

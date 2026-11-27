@@ -2,7 +2,7 @@
 
 Restart Mario Tour (story mode) with your trained character, against tougher opponents.
 
-**v0.4** is a ROM patch plus a save converter:
+**v0.5** is a ROM patch plus a save converter:
 
 - **In-game New Game+.** On the main menu, highlight a Mario Tour file, then:
   - **SELECT ×2, then A:** New Game+ with the stat boost only.
@@ -10,7 +10,7 @@ Restart Mario Tour (story mode) with your trained character, against tougher opp
   The file restarts the story and keeps your character.
 - **Harder each cycle.** Story opponents get **+3 in every stat per New Game+ cycle** (+3, +6, +9), capped at the game's maximum of 10.
 - **AI boost (optional).** Opponents react faster and go for shots more often each cycle. By cycle 5 every opponent plays like the strongest one in the story.
-- **Max level by the end of your first New Game+ run.** NG+ files earn boosted EXP. When NG+ starts, the patch looks at how much EXP both characters earned on the first run and sets a multiplier so one more story run pays about 1.25× what's still needed to get both to Lv99 (at least ×1, at most ×16). Example: player Lv39 + partner Lv5 gives ×8.5.
+- **More EXP each cycle.** NG+ files earn ×1.25 EXP on cycle 1, ×1.5 on cycle 2, and so on (+0.25 per cycle), up to ×4 from cycle 12. Exhibition is unchanged.
 - **Chimes on the main menu.** On a Mario Tour file, the second SELECT tap plays one "decide" beep (NG+), the third plays two beeps (NG+ with the AI boost), and a fourth tap plays the "back" sound (disarmed).
 - **Unchanged:** Exhibition (no stat, AI or EXP changes).
 - **Save converter (optional).** `tools/ngplus.py` does the same reset outside the game. Files it converts are also marked as NG+, so the opponent bump applies to them too.
@@ -22,9 +22,9 @@ Restart Mario Tour (story mode) with your trained character, against tougher opp
 
 ## Patch
 
-- Patch files: `patches/Mario Tennis NG+ v0.4.bps` (or `.ips`)
+- Patch files: `patches/Mario Tennis NG+ v0.5.bps` (or `.ips`)
 - Apply to the clean ROM above.
-- Result: CRC32 `76CB014D`, MD5 `5848ad6903d49c6a2c1cb2bec537d858`
+- Result: CRC32 `4A933C38`, MD5 `9e45262c142fc9d3195a50ac30b45725`
 
 To build from source, you need RGBDS:
 
@@ -48,7 +48,7 @@ python3 tools/ngplus.py "Mario Tennis (USA).sav" "Mario Tennis (USA) NG+.sav" --
 
 - `--slot` is the Mario Tour file number (1–3).
 - `--ai on` turns on the AI boost for this New Game+ (default off).
-- The converter sets the same EXP multiplier the in-game reset would, and prints it.
+- The converter prints the EXP multiplier the new cycle will get.
 - `--set-ai on|off` only switches the AI boost on an existing file, without resetting anything.
 - Back up your original save first. The tool refuses to overwrite its input.
 - Rename the output to match your ROM, or load it in your emulator.

@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from mtsave import Save, record  # noqa: E402
 
-VERSION = "0.4"
+VERSION = "0.5"
 
 # Byte ranges inside the 0x300-byte main tour block that are carried over.
 KEEP = [
@@ -35,21 +35,11 @@ KEEP = [
 GENDER_OFF = 0x0B  # record byte: 0 = Alex, 1 = Nina
 NGP_FLAG_OFF = 0x08A  # NG+ count (C88A); the ROM patch makes story opponents harder per cycle
 NGP_AI_OFF = 0x08B    # bit 0: AI boost on (C88B)
-NGP_EXPK_OFF = 0x08C  # NG+ EXP multiplier in eighths (C88C); same formula as CalcExpK in the ROM patch
-EXP_TWO_MAX = 2 * 27669  # both characters at Lv99 (level table 02:4E7A)
-EXPK_MAX = 128
+EXP_STEP = 0.25      # ROM patch: NG+ EXP x(1 + 0.25 x cycle), capped at x4 (cycle 12)
 
 
-def exp_k(blk):
-    """EXP multiplier (eighths) so one NG+ story run pays ~1.25x what both characters
-    still need to reach Lv99, assuming the run pays what the first run did."""
-    e = int.from_bytes(blk[0x12C:0x12F], "little") + int.from_bytes(blk[0x16C:0x16F], "little")
-    if e >= EXP_TWO_MAX:
-        return 8
-    if e == 0:
-        return EXPK_MAX
-    k = -(-10 * (EXP_TWO_MAX - e) // e)
-    return max(8, min(EXPK_MAX, k))
+def exp_mult(cycle):
+    return 1 + EXP_STEP * min(cycle, 12) if cycle else 1.0
 
 
 def builtin_template(gender):
@@ -70,7 +60,6 @@ def convert(src, slot, tmpl_main, tmpl_extra, ai=False):
         new[a:b] = old[a:b]
     new[NGP_FLAG_OFF] = min(old[NGP_FLAG_OFF] + 1, 0xFF)  # NG+ count, read by the ROM patch
     new[NGP_AI_OFF] = 1 if ai else 0
-    new[NGP_EXPK_OFF] = exp_k(old)
     src.set_block(m, new)
     if tmpl_extra is None:  # fresh files have no extra block yet
         src.set_block(x, bytearray(src.entry(x)["size"]), used=False)
@@ -132,7 +121,7 @@ def main():
     blk = s.block(2 * slot)
     print("NG+ v%s  file %d: %s Lv%d, partner %s Lv%d, NG+ cycle %d, AI boost %s, EXP x%.3g" % (
         VERSION, a.slot, after["name"], blk[0x118], record(blk, 0x140)["name"], blk[0x158],
-        blk[NGP_FLAG_OFF], a.ai, max(blk[NGP_EXPK_OFF], 8) / 8))
+        blk[NGP_FLAG_OFF], a.ai, exp_mult(blk[NGP_FLAG_OFF])))
     s.save(a.out)
 
 

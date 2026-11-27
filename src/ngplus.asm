@@ -16,11 +16,8 @@ DEF NGP_AI        EQU $C88B   ; tour block +08B: bit 0 = AI boost on (set when N
 DEF STAT_MAX      EQU 9       ; raw stat ceiling (shown as 10)
 DEF STAT_BUMP     EQU 3       ; per NG+ cycle (raw)
 DEF MAX_CYCLES    EQU 5       ; by cycle 5 every stat and AI field sits at its cap for every opponent
-DEF NGP_EXPK      EQU $C88C   ; tour block +08C: NG+ EXP multiplier in eighths (0 or 8 = x1), set when NG+ starts
-DEF EXP_P1        EQU $C92C   ; player working record +2C: total EXP, 24-bit LE
-DEF EXP_P2        EQU $C96C   ; partner working record +2C
-DEF EXP_TWO_MAX   EQU 55338   ; 2 x 27669 = both characters at Lv99 (table 02:4E7A, 3 bytes per level)
-DEF EXPK_MAX      EQU 128     ; cap: x16
+DEF EXP_STEP8     EQU 2       ; EXP multiplier step per NG+ cycle, in eighths: +0.25x
+DEF EXP_MAX_CYC   EQU 12      ; cap: 1 + 12 x 0.25 = x4
 
 ; ---------------------------------------------------------------
 ; Hook 0: end of the joypad routine (00:0343, was: ldh [$91],a / ret)
@@ -258,96 +255,11 @@ NewGamePlus:
     inc a
 .ai
     ld [NGP_AI], a      ; AI boost choice
-    call CalcExpK
 .done
     pop hl
     pop de
     pop bc
     pop af
-    ret
-
-; NGP_EXPK = clamp(ceil(10 * (EXP_TWO_MAX - E) / E), 8, EXPK_MAX), E = player + partner
-; total EXP. In eighths, that is 1.25x the EXP still needed for both to reach Lv99,
-; divided by what one story run paid the first time (E). 8 = no boost.
-CalcExpK:
-    ld hl, EXP_P1
-    ld a, [hl+]
-    ld e, a
-    ld a, [hl+]
-    ld d, a
-    ld c, [hl]          ; c:de = player EXP
-    ld hl, EXP_P2
-    ld a, [hl+]
-    add e
-    ld e, a
-    ld a, [hl+]
-    adc d
-    ld d, a
-    ld a, [hl]
-    adc c               ; a:de = E
-    ld b, 8
-    jr nz, .store       ; E >= 65536: already past both-at-99
-    ld a, e
-    sub LOW(EXP_TWO_MAX)
-    ld l, a
-    ld a, d
-    sbc HIGH(EXP_TWO_MAX)
-    ld h, a             ; hl = E - max (borrow if E < max)
-    jr nc, .store       ; E >= max: no boost
-    ld a, e
-    or d
-    ld b, EXPK_MAX
-    jr z, .store        ; E = 0
-    ; hl = -(max - E) -> D = max - E
-    xor a
-    sub l
-    ld l, a
-    ld a, 0
-    sbc h
-    ld h, a             ; hl = D
-    ; c:hl = 10 * D  (24-bit)
-    push de
-    ld d, h
-    ld e, l
-    ld c, 0
-    add hl, hl
-    rl c                ; 2D
-    add hl, hl
-    rl c                ; 4D
-    add hl, de
-    jr nc, .n1
-    inc c               ; 5D
-.n1
-    add hl, hl
-    rl c                ; 10D
-    pop de              ; de = E
-    ld b, 0
-.div                    ; b = ceil(c:hl / de), stopping at EXPK_MAX
-    inc b
-    ld a, b
-    cp EXPK_MAX
-    jr z, .store
-    ld a, l
-    sub e
-    ld l, a
-    ld a, h
-    sbc d
-    ld h, a
-    ld a, c
-    sbc 0
-    ld c, a
-    jr c, .lo           ; went negative: done
-    or h
-    or l
-    jr nz, .div         ; still positive: keep going
-.lo
-    ld a, b
-    cp 8
-    jr nc, .store
-    ld b, 8
-.store
-    ld a, b
-    ld [NGP_EXPK], a
     ret
 
 CopyC:
@@ -391,14 +303,21 @@ ExpBoostAcc:
     pop af              ; empty pool: drop our return, take the original jp z
     jp $6BFA
 
-; hl = hl * NGP_EXPK / 8 (capped at $FFFF) on NG+ story files; exits with a = h|l, nz
+; hl = hl * (8 + 2 * min(cycle, 12)) / 8 (capped at $FFFF) on NG+ story files:
+; x1.25 at cycle 1, x1.5 at cycle 2, ... x4 from cycle 12. Exits with a = h|l, nz.
 BoostHL:
     ld a, [CUR_SLOT]
     cp 3
     jr nc, .out         ; Exhibition: untouched
-    ld a, [NGP_EXPK]
-    cp 9
-    jr c, .out          ; 0..8 = x1
+    ld a, [NGP_FLAG]
+    and a
+    jr z, .out          ; not NG+
+    cp EXP_MAX_CYC + 1
+    jr c, .cyc
+    ld a, EXP_MAX_CYC
+.cyc
+    add a               ; x EXP_STEP8 (= 2)
+    add 8
     push bc
     push de
     ld b, a
