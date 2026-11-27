@@ -34,3 +34,19 @@ Patching the ROM (v0.2) means the same logic runs in Game Boy assembly behind a 
 - Play time resets. That's a choice; it can be kept instead.
 - It hasn't been checked against a real end-game save yet. That's the main remaining risk: EXP or unlocks could live outside the kept fields.
 - Opponents don't scale up yet. That's planned for v0.3.
+
+## v0.2: patching the ROM
+A Game Boy ROM is machine code and data at fixed addresses. To add behavior, we overwrite a few instructions at a chosen point (a *hook*) with a `call` into new code. That code lives in unused space in the ROM, does its extra work, then performs the instructions it replaced and returns. It's the same idea as monkey-patching a function, but at the machine-code level. The code is written in assembly with RGBDS and laid over the original ROM. The patch file (BPS/IPS) is just the byte difference.
+
+**Banking.** This cartridge has 2 MB of ROM, but the CPU only sees 32 KB of it at a time: a fixed 16 KB "bank 0" plus a 16 KB window that can be switched to any other bank. New code has to sit in the same bank as the code calling it, or it needs a small trampoline in bank 0 that switches the window, calls the code, and switches back.
+
+**Three hooks**
+1. **Button latch.** The game's joypad routine (bank 0) now also remembers "SELECT was tapped twice." Any other button clears that. A latch is needed because the menu ignores A while SELECT is held, so a held-button combo isn't possible.
+2. **File load** (bank 0x10). Right after the main menu loads a Mario Tour file into RAM, and before the game saves it again, the hook checks the latch. If it's armed, the hook overwrites everything except the two character records and the file ID with a fresh-file template, then increments the NG+ count. The game's own save then writes the result to the cartridge.
+3. **Opponent setup** (bank 2). Opponents are built from a ROM table: one 29-byte entry per character, holding a level, some unknown parameters and 11 stats. After the game copies an entry into an opponent slot, the hook adds 3 to each stat (capped) if the current file is NG+ and a story match is being set up.
+
+**How the NG+ flag spot was chosen.** The first candidate byte survived normal play, but the match engine clears it at the start of every match. That showed up by forcing a match in the debug room and watching the byte. The flag now lives in a byte that's never read or written directly and isn't in any cleared range.
+
+**Trade-offs**
+- No on-screen confirmation or sound. A text prompt would mean new menu code and new strings, while the double-tap is cheap and hard to trigger by accident.
+- The +3 is fixed, not scaled to your level. That was your choice: it keeps the feel predictable.

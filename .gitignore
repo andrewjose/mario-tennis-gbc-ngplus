@@ -3,3 +3,6 @@ __pycache__/
 *.srm
 *.gbc
 *.gb
+build/*.gbc
+build/*.o
+build/*.map

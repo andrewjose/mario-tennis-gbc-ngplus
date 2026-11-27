@@ -82,3 +82,88 @@ Verified against the character-select screens for Alex (Stroke 2, Dash 3) and Ha
 - `tools/mtsave.py`: save library (parse, verify, fix).
 - `tools/ngplus.py`: the converter.
 - Debug menu: GameShark `01019EFF` (sets `FF9E=01`), then press A while you can move.
+
+# v0.2 ROM patch
+
+- Source: `src/ngplus.asm`
+- Build: `build.sh`
+- Base ROM: CRC32 `A781C63C`
+- Patched ROM: CRC32 `CC5825B2`, MD5 `a84d30a8b56bfff7a324ebb6a4237eec`
+
+## Changed bytes
+
+| Address | Was | Now |
+|---|---|---|
+| `00:0343` | `ldh [$91],a / ret` | `jp JoyLatch` |
+| `00:0063-0088` | free space | `JoyLatch` |
+| `00:0090-00A4` | free space | `Tramp02` |
+| `02:40E3` | `pop de / ld a,b / call $4C58` | `call OppBump / nop / nop` |
+| `02:5EFB…` | free space | `OppBump`, `NewGamePlus`, `CopyC`, `TemplateSegs` (505 bytes) |
+| `10:4FE9` | `rst $18 / db $06,$1E` | `call Hook10` |
+| `10:7E40` | free space | `Hook10` |
+
+## RAM used
+
+| Address | Purpose |
+|---|---|
+| `$C88A` | NG+ count. Tour block `+08A`, so it's saved with the file. No direct references in the ROM; zero in every file seen. Outside the clears at `08:407C` (`C8F0-C8FF`), `08:40BF` (`C8C0-C8EF`) and `02:421F` (whole block, new file only). |
+| `$CCA0` | Arming latch, not saved. Zero in 13 sampled WRAM states and no direct references. States: `$A1` after one SELECT, `$A2` after two. |
+
+Dead end: `$C8FF`. It survives overworld play and saves, but `08:407C` clears it when a match is set up.
+
+## Joypad (`00:02EB`)
+- `$FF90` = held buttons, `$FF94` = buttons newly pressed this frame.
+- Bit order: A=0, B=1, SELECT=2, START=3, Right=4, Left=5, Up=6, Down=7.
+
+`JoyLatch` keeps the original `ldh [$91],a` and preserves AF. On `$FF94`:
+- `$04` (SELECT alone): advances the latch, `$A1` → `$A2`.
+- `$01` (A alone): leaves the latch as it is.
+- Any other nonzero value: clears the latch.
+
+## File load
+The main-menu loader is at `10:4FDF`:
+- sets `[C36C]` (the slot)
+- `rst $18 / db $1A,$03` (`03:4D64`: load block `2n` into `C800`)
+- `cp $FE` (`FE` = empty slot, goes to character creation)
+
+Then the original farcall `1E:[4006]`. The tour-file save `03:4D10` follows right after. Bank `02:4FB0-5118` has a debug look-alike (`02:4FCB`) that the normal menu never uses.
+
+`farcall` is `rst $18` (`00:01B6`). The two inline bytes are a jump-table offset (target address = `[bank:4000+arg]`) and a bank number. The current bank is shadowed in `$FF95`.
+
+`Tramp02` saves `$FF95`, maps bank 2, calls `NewGamePlus`, then restores the bank.
+
+`NewGamePlus` (all registers preserved):
+1. Reads and clears `CCA0`. Continues only if it was `$A2`.
+2. Saves the old `C88A`.
+3. Copies the template over `C884-C8BA`, `C8BE-C8FF` and `C980-CAFF`.
+4. Writes old count + 1 (saturating) to `C88A`.
+
+The kept ranges are the same as the converter's.
+
+## Opponent builder (`02:4066`)
+- Inputs: `b` = character id, `c` = slot. The record is at `CA00 + (c&3)*0x40` (`02:420E`).
+- `b = $FF`: empty slot. `b = $90`: the player clone. `b` bit 7 set: player/partner copy from `C900`/`C940`.
+- Otherwise: clear 0x40 bytes, copy the 0x1D-byte table entry from `02:52CF + id*0x1D` (`02:41EE`) to record `+0F`, set `+0B`/`+0C`, then the name.
+
+Table entry layout = record bytes `+0F..+2B`:
+
+| Entry offset | Record offset | Contents |
+|---|---|---|
+| `+09` | `+18` | Level |
+| `+0A..+10` | `+19..+1F` | Unknown; probably AI |
+| `+11..+1B` | `+20..+2A` | Stats |
+
+`OppBump` runs only when `[C36C] < 3` (Mario Tour; Exhibition sets 3) and `[C88A] != 0`. It adds 3 to each stat, caps at 9, then runs the original `ld a,b / jp $4C58`.
+
+## Tests (PyBoy, headless)
+
+| Test | Result |
+|---|---|
+| Lv12 file, all stats raw 8, map position `1E 1B 07`: SELECT, SELECT, A | `C88A=1`, map position `00 00 00`, level and stats kept. Saved with valid checksums in both copies; after reload the menu shows `LV12 00:00`. |
+| Plain A | Nothing changes |
+| SELECT, Left, Right, SELECT, A | Nothing changes (the latch was reset) |
+| Debug room 03 story match, Junior-S Rank 4 (ROM `01:40A9 = 03` in a test copy only), flag 0 | Opponent id `$23` = `02 01 01 00 01 00 01 00 01 01 01` (matches table entry `02:56CB`) |
+| Same match, flag 1 | `05 04 04 03 04 03 04 03 04 04 04`. The player clone isn't bumped, `C88A` survives match setup, and the match runs. |
+| Exhibition with an NG+ file present | `OppBump` sees `C36C=03` and skips |
+
+Not tested: a full story playthrough, real hardware, Transfer Pak.

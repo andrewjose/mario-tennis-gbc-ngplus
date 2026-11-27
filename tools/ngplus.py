@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from mtsave import Save, record  # noqa: E402
 
-VERSION = "0.1"
+VERSION = "0.2"
 
 # Byte ranges inside the 0x300-byte main tour block that are carried over.
 KEEP = [
@@ -32,6 +32,7 @@ KEEP = [
     (0x100, 0x180),  # player + partner records (working copy; +0x18 = level)
 ]
 GENDER_OFF = 0x0B  # record byte: 0 = Alex, 1 = Nina
+NGP_FLAG_OFF = 0x08A  # NG+ count (C88A); the v0.2 ROM patch makes opponents harder when nonzero
 
 
 def builtin_template(gender):
@@ -50,6 +51,7 @@ def convert(src, slot, tmpl_main, tmpl_extra):
     new = bytearray(tmpl_main)
     for a, b in KEEP:
         new[a:b] = old[a:b]
+    new[NGP_FLAG_OFF] = min(old[NGP_FLAG_OFF] + 1, 0xFF)  # NG+ count, read by the ROM patch
     src.set_block(m, new)
     if tmpl_extra is None:  # fresh files have no extra block yet
         src.set_block(x, bytearray(src.entry(x)["size"]), used=False)
