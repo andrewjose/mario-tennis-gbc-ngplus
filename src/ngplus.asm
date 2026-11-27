@@ -12,6 +12,8 @@ DEF ARM3         EQU $A3     ; SELECT x3: armed, NG+ with stats + AI boost
 DEF ARM_SEEN     EQU $CCA1   ; last latch state the main menu chimed for (WRAM, unused by the game)
 DEF SFX_OK       EQU $5F     ; the menu's "decide" sound (3B:565A)
 DEF SFX_CANCEL   EQU $62     ; the menu's "back" sound (3B:5696)
+DEF CLEAR_FLAGS  EQU $C9DB   ; event flags 216-223; bits 5/4 = flags 218/219 (Island Open won)
+DEF CLEAR_MASK   EQU $30
 DEF NGP_AI        EQU $C88B   ; tour block +08B: bit 0 = AI boost on (set when NG+ starts)
 DEF STAT_MAX      EQU 9       ; raw stat ceiling (shown as 10)
 DEF STAT_BUMP     EQU 3       ; per NG+ cycle (raw)
@@ -220,6 +222,11 @@ NewGamePlus:
     cp ARM3
     jr nz, .done
 .go
+    ld b, a
+    ld a, [CLEAR_FLAGS] ; only on a completed story (Island Open won, singles or doubles)
+    and CLEAR_MASK
+    ld a, b
+    jr z, .done
     ld b, a             ; ARM2 / ARM3
     ld a, [NGP_FLAG]    ; previous NG+ count (inside the reset range)
     ld c, a
@@ -381,9 +388,9 @@ MenuSel:
     ld a, [ARM]
     ld [ARM_SEEN], a
     cp ARM2
-    jr z, .one
+    jr z, .armed
     cp ARM3
-    jr z, .two
+    jr z, .armed
     cp ARM1
     ret nz
     ld a, c
@@ -392,9 +399,19 @@ MenuSel:
     rst $08             ; wrapped around from x3: disarmed
     db SFX_CANCEL
     ret
-.one
+.armed
+    ld b, a
+    call FileCleared
+    jr z, .notclear
+    ld a, b
+    cp ARM3
+    jr z, .two
     rst $08
     db SFX_OK
+    ret
+.notclear               ; not a finished story: NG+ won't happen, say so
+    rst $08
+    db SFX_CANCEL
     ret
 .two
     rst $08
@@ -407,3 +424,83 @@ MenuSel:
     rst $08
     db SFX_OK
     ret
+
+; z = the Mario Tour file under the cursor (CB04 = 0..2) has not finished the story.
+; Reads tour block 2n straight from SRAM: directory entry at A060 + 32n
+; (+0 used, +1 bank, +2 offset from A000), flags byte at block +1DB.
+FileCleared:
+    push bc
+    push hl
+    ld a, $0A
+    ld [$0000], a       ; SRAM on
+    xor a
+    ld [$4000], a       ; SRAM bank 0 (directory)
+    ld a, [$CB04]
+    cp 3
+    jr nc, .no
+    swap a
+    add a               ; 32 * n
+    ld l, a
+    ld h, $A0
+    ld bc, $0060
+    add hl, bc          ; directory entry for block 2n
+    ld a, [hl+]
+    and a
+    jr z, .no           ; slot not in use
+    ld a, [hl+]
+    ld [$4000], a       ; block's SRAM bank
+    ld a, [hl+]
+    ld c, a
+    ld b, [hl]          ; bc = offset
+    ld hl, $A000 + $1DB
+    add hl, bc
+    ld a, [hl]
+    and CLEAR_MASK
+    jr .out
+.no
+    xor a
+.out
+    push af
+    xor a
+    ld [$4000], a
+    ld [$0000], a       ; SRAM off
+    pop af
+    pop hl
+    pop bc
+    ret
+
+; ---------------------------------------------------------------
+; Hook 6: Transfer Pak content always unlocked. The main menu setup (3B:5617,
+; was: call $5968) now sets the global flags the Transfer Pak receive code
+; (03:56C0) sets: 62 (court) and 10-13 (Yoshi, Wario, Waluigi, Bowser).
+; Global flags live in the SRAM header at A040 (03:4D86 check, 03:4DB6 set,
+; which also refreshes the header checksum). Only written once: skipped if
+; flag 10 is already set.
+SECTION "hook_tp", ROMX[$5617], BANK[$3B]
+    call TpUnlock
+
+SECTION "tp_code", ROMX[$7F60], BANK[$3B]
+TpUnlock:
+    push de
+    ld de, $0140        ; global flag 10
+    rst $18             ; farcall 03:4D86 (check)
+    db $1C, $03
+    jr nz, .done
+    ld de, $07C0        ; flag 62
+    rst $18
+    db $1E, $03         ; farcall 03:4DB6 (set)
+    ld de, $0140        ; 10
+    rst $18
+    db $1E, $03
+    ld de, $0160        ; 11
+    rst $18
+    db $1E, $03
+    ld de, $0180        ; 12
+    rst $18
+    db $1E, $03
+    ld de, $01A0        ; 13
+    rst $18
+    db $1E, $03
+.done
+    pop de
+    jp $5968            ; the call we replaced

@@ -315,3 +315,18 @@ k is in eighths: 10/8 = 1.25 × (remaining / earned). Division is repeated 24-bi
 - Performance: `1E:6851`. Bracket c = table `1E:695B` [0,1,2,3,4,4,5,5,6,6][level / 10] (level from `DF95`; doubles average both players via WRAM banks 5/7, `1E:6901`), capped at 6. Sum of counter × table[c]: `C8EC` × `67D7` [2,3,4,5,6,7,8]; `C8C0`/`C8D0` × `67DF` [1,2,4,8,12,16,20]; `C8C1`/`C8D1` × `67E7` [1,2,3,6,9,12,15]; `C8C2`/`C8D2` × `67EF` [1..7]; `C8C3`/`C8D3` and `C8C4`/`C8D4` × [1,2,3,3,4,4,5]. Skipped when `DF78` >= 4; the second half is skipped when `C8A6` = 9.
 - Matchup factor: `1E:68DC` on `CA3C` (low nibble 3 → +1, high nibble 1 → +1): one hit ×1.5, both ×2.
 - First-win bonus: `1E:66D2`, only if the `6CD1` flag check (`249F`) says not yet earned. Word table by `C8F6` (pointers at `66F7`): singles `6707` [0,70,80,90,100,0,120,150,200,250,0,300,0,0,0,0,350,400,450,500,0,0,800,800,800], doubles `6739` [0,0,120,150,200,0,0,250,300,350,0,0,0,500,0,0,0,600,700,800,0,0,1000,1000,1000], type 2 `676B` [50,100,200,…,300,400,500], indexed by `C8F7` (`6CF6` adds 2 past index $1A by event flag).
+
+## v0.6: completion gate and Transfer Pak unlock
+
+### Story completion
+- Tour-file event flags `C9C0..C9DF` (block `+1C0`), MSB-first; flag n = byte n>>3, mask 0x80>>(n&7). Inline flag operand for `rst $30`(check)/`rst $28`(set)/`rst $20`(clear): `db (n&7)<<5, n>>3`; the same encoding in `de` for the `03:` global-flag routines.
+- Andrew's 100% save (Marc Lv55 / Harry Lv40) vs his in-progress save (AJ Lv39 / MikelC Lv5). Only in the 100% save: 192-213 (Mario Challenge wins; checked in bank 15 at `50FC-52DA`), 217, 219, plus odd halves of 175/177/179. Neither has 218/220/221. 218/219 are tested by the EXP code (`1E:6D04`/`6D0C`) for the type-2 finals at index $1A+.
+- Gate: `[C9DB] & $30` (flags 218/219). `NewGamePlus` checks it after the arm test; `MenuSel` → `FileCleared` (`3B:7F06`) reads it from SRAM: `0000`=$0A, `4000`=0, entry `A060 + 32n` (n = `CB04`), +0 used, +1 bank, +2 offset; byte at `A000 + off + $1DB`; then `4000`=0, `0000`=0. A2/A3 on an unfinished file play `$62`.
+- Converter: refuses unless `--force`.
+- Tests: Andrew's in-progress save → SELECT ×2/×3 play `$62`, A loads normally (cycle 0). 100% save → `$5F` / `$5F $5F`, A → cycle 1, AI 1, flags reset.
+
+### Transfer Pak unlocks
+- Global flags: SRAM `A040+` (bank 0), check `03:4D86` (jump-table index $1C), set `03:4DB6` (index $1E, also calls `03:4866` to refresh the header checksum), clear `03:4DE4` ($20).
+- The Transfer Pak receive path (`03:56B5`: data into `D500`, stored as save block 11) sets global flags 62, 10, 11, 12, 13 (`de` = `07C0`, `0140`, `0160`, `0180`, `01A0`) when the received data is non-zero. A sample save with only Transfer Pak data has `A041` = `3C`, `A047` = `02`.
+- Hook `3B:5617` (main-menu setup, was `call $5968`) → `TpUnlock` (`3B:7F60`): if flag 10 is clear, farcall set for the five flags, then `jp $5968`.
+- Test: Andrew's save on the patched ROM → after the main menu, `A041` = `3E`, `A047` = `02`, checksums verify; Exhibition character select shows the extra characters (Yoshi, Wario visible on the first page) vs the base ROM's smaller roster. The bank-1 header mirror isn't touched by the set routine (same as the game's own receive path).

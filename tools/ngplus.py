@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from mtsave import Save, record  # noqa: E402
 
-VERSION = "0.5"
+VERSION = "0.6"
 
 # Byte ranges inside the 0x300-byte main tour block that are carried over.
 KEEP = [
@@ -35,6 +35,7 @@ KEEP = [
 GENDER_OFF = 0x0B  # record byte: 0 = Alex, 1 = Nina
 NGP_FLAG_OFF = 0x08A  # NG+ count (C88A); the ROM patch makes story opponents harder per cycle
 NGP_AI_OFF = 0x08B    # bit 0: AI boost on (C88B)
+CLEAR_OFF, CLEAR_MASK = 0x1DB, 0x30  # event flags 218/219 = Island Open won (singles/doubles)
 EXP_STEP = 0.25      # ROM patch: NG+ EXP x(1 + 0.25 x cycle), capped at x4 (cycle 12)
 
 
@@ -81,6 +82,7 @@ def main():
     ap.add_argument("--template", help="save with a freshly created file (default: built-in)")
     ap.add_argument("--template-slot", type=int, default=1, choices=(1, 2, 3))
     ap.add_argument("--ai", choices=("on", "off"), default="off", help="AI boost for this NG+ (default off)")
+    ap.add_argument("--force", action="store_true", help="convert even if the story isn't finished (Island Open not won)")
     ap.add_argument("--set-ai", choices=("on", "off"), help="only change the AI boost of an existing file; no reset")
     a = ap.parse_args()
     if os.path.abspath(a.inp) == os.path.abspath(a.out):
@@ -104,6 +106,9 @@ def main():
         print("file %d: AI boost %s (NG+ cycle %d)" % (a.slot, a.set_ai, blk[NGP_FLAG_OFF]))
         s.save(a.out)
         return
+    if not (s.block(2 * slot)[CLEAR_OFF] & CLEAR_MASK) and not a.force:
+        sys.exit("file %d hasn't finished the story yet (Island Open not won); "
+                 "New Game+ needs a completed file (use --force to convert anyway)" % a.slot)
     if a.template:
         t = Save.load(a.template)
         tm, tx = t.tour_blocks(a.template_slot - 1)

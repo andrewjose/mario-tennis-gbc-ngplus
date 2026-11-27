@@ -2,7 +2,7 @@
 
 Restart Mario Tour (story mode) with your trained character, against tougher opponents.
 
-**v0.5** is a ROM patch plus a save converter:
+**v0.6** is a ROM patch plus a save converter:
 
 - **In-game New Game+.** On the main menu, highlight a Mario Tour file, then:
   - **SELECT ×2, then A:** New Game+ with the stat boost only.
@@ -12,6 +12,8 @@ Restart Mario Tour (story mode) with your trained character, against tougher opp
 - **AI boost (optional).** Opponents react faster and go for shots more often each cycle. By cycle 5 every opponent plays like the strongest one in the story.
 - **More EXP each cycle.** NG+ files earn ×1.25 EXP on cycle 1, ×1.5 on cycle 2, and so on (+0.25 per cycle), up to ×4 from cycle 12. Exhibition is unchanged.
 - **Chimes on the main menu.** On a Mario Tour file, the second SELECT tap plays one "decide" beep (NG+), the third plays two beeps (NG+ with the AI boost), and a fourth tap plays the "back" sound (disarmed).
+- **Finished stories only.** New Game+ only works on a file that has won the Island Open (singles or doubles). On an unfinished file the second SELECT tap plays the "back" sound and A loads the file normally. The converter refuses such files unless you pass `--force`.
+- **Transfer Pak content unlocked.** Yoshi, Wario, Waluigi, Bowser and the extra court, normally sent over from Mario Tennis 64 with the Transfer Pak, are unlocked the first time the main menu opens (as on Nintendo Switch Online).
 - **Unchanged:** Exhibition (no stat, AI or EXP changes).
 - **Save converter (optional).** `tools/ngplus.py` does the same reset outside the game. Files it converts are also marked as NG+, so the opponent bump applies to them too.
 
@@ -22,9 +24,9 @@ Restart Mario Tour (story mode) with your trained character, against tougher opp
 
 ## Patch
 
-- Patch files: `patches/Mario Tennis NG+ v0.5.bps` (or `.ips`)
+- Patch files: `patches/Mario Tennis NG+ v0.6.bps` (or `.ips`)
 - Apply to the clean ROM above.
-- Result: CRC32 `4A933C38`, MD5 `9e45262c142fc9d3195a50ac30b45725`
+- Result: CRC32 `6D08F234`, MD5 `bc1a61d6601c80bcd12c56a9d6cd126d`
 
 To build from source, you need RGBDS:
 

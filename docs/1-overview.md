@@ -46,3 +46,7 @@ The reset happens as soon as the file loads, and the game saves it straight away
 
 ## Changed in v0.5: a gentler, predictable EXP boost
 v0.4 worked out a boost from your save, and for a typical file it came out far too generous (8.5 times normal EXP). v0.5 replaces it with a simple rule: each New Game+ cycle adds a quarter. Cycle 1 earns 1.25 times normal EXP, cycle 2 earns 1.5 times, cycle 3 earns 1.75 times, up to 4 times. The game already pays more EXP at higher levels and pays each match's first-win bonus again in a new story, so New Game+ levels you up faster than the first run did even before this boost.
+
+## New in v0.6: finished stories only, and the Transfer Pak extras
+- **New Game+ needs a finished story.** A file has to have won the Island Open (in singles or doubles). If it hasn't, the second SELECT tap plays the "back" sound instead of the beep, and pressing A just loads your file as usual. After a New Game+ you need to win the Island Open again before the next one.
+- **Transfer Pak extras unlocked.** On the Nintendo 64, Mario Tennis could send four characters (Yoshi, Wario, Waluigi, Bowser) and an extra court to the Game Boy game through the Transfer Pak accessory. Almost nobody can do that now, so the patch unlocks them the first time you reach the main menu, like the Nintendo Switch Online version does.

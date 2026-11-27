@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.6 — 2026-11-26
+- **NG+ only on a finished story:** Island Open won (event flag 218 or 219). Checked on load and, for the chime, straight from SRAM on the main menu; an unfinished file gets the "back" sound and loads normally. Converter refuses unfinished files unless `--force`.
+- **Transfer Pak content unlocked:** the main menu sets the global flags the N64 Transfer Pak would (Yoshi, Wario, Waluigi, Bowser, extra court), once.
+- Patched ROM CRC32 `6D08F234`.
+
 ## v0.5 — 2026-11-26
 - **EXP boost is now linear per cycle:** ×(1 + 0.25 × NG+ cycle), capped at ×4 from cycle 12. Replaces v0.4's save-calibrated multiplier, which gave ×8.5 on a main-only file. Read from the NG+ count at payout time; `C88C` no longer used.
 - Chime unchanged from v0.4.
