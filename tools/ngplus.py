@@ -12,7 +12,8 @@ replaced with the state of a freshly created file for the same main
 character (Alex or Nina). That fresh state is one the unmodified game can
 reach on its own: create a file, switch off, load it again.
 
-usage: ngplus.py IN.sav OUT.sav [--slot 1|2|3] [--template FRESH.sav --template-slot N]
+usage: ngplus.py IN.sav OUT.sav [--slot 1|2|3] [--ai on|off]
+       ngplus.py IN.sav OUT.sav --slot N --set-ai on|off   (only flip the AI boost, no reset)
 """
 import argparse
 import os
@@ -22,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from mtsave import Save, record  # noqa: E402
 
-VERSION = "0.2"
+VERSION = "0.3"
 
 # Byte ranges inside the 0x300-byte main tour block that are carried over.
 KEEP = [
@@ -32,7 +33,8 @@ KEEP = [
     (0x100, 0x180),  # player + partner records (working copy; +0x18 = level)
 ]
 GENDER_OFF = 0x0B  # record byte: 0 = Alex, 1 = Nina
-NGP_FLAG_OFF = 0x08A  # NG+ count (C88A); the v0.2 ROM patch makes opponents harder when nonzero
+NGP_FLAG_OFF = 0x08A  # NG+ count (C88A); the ROM patch makes story opponents harder per cycle
+NGP_AI_OFF = 0x08B    # bit 0: AI boost on (C88B)
 
 
 def builtin_template(gender):
@@ -43,7 +45,7 @@ def builtin_template(gender):
     return bytearray(open(p, "rb").read()), None
 
 
-def convert(src, slot, tmpl_main, tmpl_extra):
+def convert(src, slot, tmpl_main, tmpl_extra, ai=False):
     if not src.tour_used(slot):
         raise SystemExit("slot %d has no Mario Tour file" % (slot + 1))
     m, x = src.tour_blocks(slot)
@@ -52,6 +54,7 @@ def convert(src, slot, tmpl_main, tmpl_extra):
     for a, b in KEEP:
         new[a:b] = old[a:b]
     new[NGP_FLAG_OFF] = min(old[NGP_FLAG_OFF] + 1, 0xFF)  # NG+ count, read by the ROM patch
+    new[NGP_AI_OFF] = 1 if ai else 0
     src.set_block(m, new)
     if tmpl_extra is None:  # fresh files have no extra block yet
         src.set_block(x, bytearray(src.entry(x)["size"]), used=False)
@@ -72,6 +75,8 @@ def main():
     ap.add_argument("--slot", type=int, default=1, choices=(1, 2, 3))
     ap.add_argument("--template", help="save with a freshly created file (default: built-in)")
     ap.add_argument("--template-slot", type=int, default=1, choices=(1, 2, 3))
+    ap.add_argument("--ai", choices=("on", "off"), default="off", help="AI boost for this NG+ (default off)")
+    ap.add_argument("--set-ai", choices=("on", "off"), help="only change the AI boost of an existing file; no reset")
     a = ap.parse_args()
     if os.path.abspath(a.inp) == os.path.abspath(a.out):
         sys.exit("refusing to overwrite the input save; pick another output name")
@@ -82,6 +87,18 @@ def main():
     slot = a.slot - 1
     if not s.tour_used(slot):
         sys.exit("slot %d has no Mario Tour file" % a.slot)
+    if a.set_ai:
+        m, _ = s.tour_blocks(slot)
+        blk = bytearray(s.block(m))
+        blk[NGP_AI_OFF] = 1 if a.set_ai == "on" else 0
+        s.set_block(m, blk)
+        s.set_block(m + 0x1B, bytearray(blk))
+        s.fix()
+        if s.verify():
+            sys.exit("internal error, checksum mismatch")
+        print("file %d: AI boost %s (NG+ cycle %d)" % (a.slot, a.set_ai, blk[NGP_FLAG_OFF]))
+        s.save(a.out)
+        return
     if a.template:
         t = Save.load(a.template)
         tm, tx = t.tour_blocks(a.template_slot - 1)
@@ -90,15 +107,16 @@ def main():
     else:
         tmain, textra = builtin_template(s.block(2 * slot)[GENDER_OFF])
     before = record(s.block(2 * slot), 0x100)
-    convert(s, slot, tmain, textra)
+    convert(s, slot, tmain, textra, ai=(a.ai == "on"))
     bad = s.verify()
     if bad:
         sys.exit("internal error, checksum mismatch after convert: %s" % bad)
     after = record(s.block(2 * slot), 0x100)
     assert before["raw"] == after["raw"]
     blk = s.block(2 * slot)
-    print("NG+ v%s  file %d: %s Lv%d, partner %s Lv%d" % (
-        VERSION, a.slot, after["name"], blk[0x118], record(blk, 0x140)["name"], blk[0x158]))
+    print("NG+ v%s  file %d: %s Lv%d, partner %s Lv%d, NG+ cycle %d, AI boost %s" % (
+        VERSION, a.slot, after["name"], blk[0x118], record(blk, 0x140)["name"], blk[0x158],
+        blk[NGP_FLAG_OFF], a.ai))
     s.save(a.out)
 
 

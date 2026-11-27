@@ -167,3 +167,63 @@ Table entry layout = record bytes `+0F..+2B`:
 | Exhibition with an NG+ file present | `OppBump` sees `C36C=03` and skips |
 
 Not tested: a full story playthrough, real hardware, Transfer Pak.
+
+# v0.3
+
+## New RAM
+- `C88B` (tour block `+08B`, unreferenced, zero in fresh files): bit 0 = AI boost.
+- Latch states: `CCA0` = `$A1`/`$A2`/`$A3` (cycles on each SELECT tap). `NewGamePlus` runs on `$A2` (AI off) or `$A3` (AI on). `Tramp02` moved to `00:00B0`.
+
+## OppBump (bank 02)
+- `cycles = min(C88A, 5)`.
+- **Stats:** `+3*cycles`, capped at 9.
+- **If `C88B` bit 0 is set:**
+  - `DecField(+1B, step 6, floor 08)`
+  - `DecField(+1C, step 5, floor 07)`
+  - `DecField(+1D, step 3, floor 03)`
+  - `IncField(+1E, step 0x40, cap FF)`
+  - Each is applied `cycles` times. A value already at or beyond its bound is left alone.
+
+## AI byte usage (match engine, bank 08)
+- **Staging** (`07:5BF1-5C16`): record `+1B..+1F` → `DF79..DF7D`.
+- `DF79`/`DF7A` + `rand&3` → `DF12` (`08:7D0A`, `08:7E84`, `08:7EB1`).
+- `DF7B` → `DF59` (`08:7E90`).
+- `rand` compared with `DF7C` (`08:7B14`).
+- `DF7D` low nibble indexes a table at `08:7A9D` (`08:7A70`). Left unchanged.
+- **Story table progression** (`+1B..+1E` by class level):
+
+| Level | Values |
+|---|---|
+| 2 | `1B 12 0E 46` … `1F 1F 0E 28` |
+| 3 | `16 12 0A A0` |
+| 4 | `12 0C 0A AA` / `0F 0A 08 AA` |
+| 5 | `0A 09 05 C8` … `08 07 03 FF` |
+
+## EXP
+- Reads record `+18` (→ `DF95`) and the `+19` word (→ `DF90`), plus `DF78` (set elsewhere). None are touched.
+- Story match test, Junior-S Rank 4, opponent id `$23`:
+
+| Cycle | AI | Stats | AI bytes | Level | EXP word |
+|---|---|---|---|---|---|
+| 0 | — | `02 01 01 00 …` | `1F 1F 0E 28` | 2 | `0080` |
+| 1 | off | `05 04 04 03 …` | unchanged | 2 | `0080` |
+| 2 | off | `08 07 07 06 …` | unchanged | 2 | `0080` |
+| 3 | off | all 9 | unchanged | 2 | `0080` |
+| 1 | on | all 9 by cycle 3 | `19 1A 0B 68` | 2 | `0080` |
+| 2 | on | | `13 15 08 A8` | 2 | `0080` |
+| 3 | on | | `0D 10 05 E8` | 2 | `0080` |
+| 4 | on | | `08 0B 03 FF` | 2 | `0080` |
+| 5+ | on | | `08 07 03 FF` | 2 | `0080` |
+
+- Matches run normally at every setting.
+
+## In-game trigger tests (fake Lv12 save)
+
+| Input | Result |
+|---|---|
+| SELECT ×1, then A | No reset |
+| SELECT ×2, then A | Reset; `C88A=1`, `C88B=0` |
+| SELECT ×3, then A | Reset; `C88A=1`, `C88B=1` |
+| SELECT ×2, then A on an NG+ file | `C88A=2` |
+
+All saves passed checksum checks.

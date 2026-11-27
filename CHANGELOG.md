@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3 — 2026-11-26
+- **Per-cycle stat boost.** +3 per NG+ cycle (count at `C88A`), capped at raw 9. Every stat is maxed by cycle 3.
+- **AI boost (new, optional).** Stored at `C88B` bit 0.
+  - Each cycle moves the CPU delay bytes (record `+1B`/`+1C`/`+1D`) down by 6/5/3 and the chance byte (`+1E`) up by 0x40.
+  - They stop at the strongest story opponent's values (`08 07 03 FF`). Every opponent is at max by cycle 5.
+- **In game.** SELECT ×2 + A = NG+ without the AI boost; SELECT ×3 + A = NG+ with it.
+- **Converter.** `--ai on|off`, plus `--set-ai on|off` to flip the setting on an existing file without a reset.
+- **EXP inputs unchanged.** Level (`+18`) and the `+19` word aren't touched; checked in a story match.
+
 ## v0.2 — 2026-11-26
 - **ROM patch (new).** Pressing SELECT, SELECT, then A on a Mario Tour file starts New Game+ in game. It keeps the player and partner (level, stats, looks), the file ID and the NG+ count, and resets everything else to a brand-new file.
 - **Opponents.** On NG+ files, story opponents get +3 to every stat, capped at the game's maximum (raw 9, shown as 10). Exhibition (`C36C` = 3) is left alone.

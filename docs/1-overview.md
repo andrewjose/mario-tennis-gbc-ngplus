@@ -26,3 +26,11 @@ The story starts over with your character exactly as you built them.
 On a New Game+ file, the story opponents are tougher: each of their skills goes up by 3 points, but never past the game's maximum. Early matches stop being a walkover, and late-game opponents end up close to maxed out. Exhibition matches aren't affected.
 
 The reset happens as soon as the file loads, and the game saves it straight away. If you might want your old progress back, copy your save file first.
+
+## New in v0.3: it keeps getting harder, and you choose whether the AI does too
+- **Each New Game+ cycle makes story opponents stronger:** 3 more points in every skill per cycle, up to the game's maximum. After three cycles, every opponent's skills are maxed.
+- **Two ways to start New Game+:**
+  - Tap SELECT twice before pressing A: only the opponents' skills go up.
+  - Tap SELECT three times: they also play smarter, reacting faster and going for shots more often. Each cycle brings them closer to the toughest opponent in the story; from the fifth cycle on they all play like that opponent.
+- **Changing your mind:** the converter can turn the smarter AI on or off for a file without restarting the story.
+- **EXP:** experience per match stays the same as in a normal game.

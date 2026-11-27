@@ -50,3 +50,13 @@ A Game Boy ROM is machine code and data at fixed addresses. To add behavior, we 
 **Trade-offs**
 - No on-screen confirmation or sound. A text prompt would mean new menu code and new strings, while the double-tap is cheap and hard to trigger by accident.
 - The +3 is fixed, not scaled to your level. That was your choice: it keeps the feel predictable.
+
+## v0.3: scaling and the AI toggle
+- **Per-cycle scaling.** The save keeps an NG+ counter. The opponent hook multiplies the boost by it, capped at 5 cycles, and clamps every value at the game's own maximum. So difficulty rises with each cycle until it plateaus at "max".
+- **Finding the AI settings.** Before a match, the game copies a few bytes from each opponent's record into match variables. CPU decision code reads them later, together with a random number:
+  - Three of them are added to a random 0–3 to give the CPU's reaction delay.
+  - One is compared against a random number, so it works as a probability.
+  - Across the story's opponent table, the delays shrink and the probability grows as the classes get harder. That's how the direction of "harder" was established.
+- **The AI boost** moves each of those bytes a fixed step per cycle toward the hardest story opponent's values, and never past them.
+- **Where the choice lives.** The AI choice is one byte in the save, set when New Game+ starts. Nothing else in the game reads it.
+- **Picking stats-only or stats + AI in game.** The patch extends the existing SELECT-tap latch: two taps for stats only, three for stats + AI.
