@@ -14,10 +14,9 @@ DEF SFX_OK       EQU $5F     ; the menu's "decide" sound (3B:565A)
 DEF SFX_CANCEL   EQU $62     ; the menu's "back" sound (3B:5696)
 DEF CLEAR_FLAGS  EQU $C9DB   ; event flags 216-223; bits 5/4 = flags 218/219 (Island Open won)
 DEF CLEAR_MASK   EQU $30
-DEF NGP_AI        EQU $C88B   ; tour block +08B: bit 0 = AI boost on (set when NG+ starts)
+DEF NGP_MODE      EQU $C88B   ; tour block +08B: bit 0 = SELECT x3 "max from cycle 1" (set when NG+ starts)
 DEF STAT_MAX      EQU 9       ; raw stat ceiling (shown as 10)
-DEF STAT_BUMP     EQU 3       ; per NG+ cycle (raw)
-DEF MAX_CYCLES    EQU 5       ; by cycle 5 every stat and AI field sits at its cap for every opponent
+DEF MAX_CYCLES    EQU 2       ; stats and AI fully maxed at NG++ (cycle 2)
 DEF EXP_STEP8     EQU 2       ; EXP multiplier step per NG+ cycle, in eighths: +0.25x
 DEF EXP_MAX_CYC   EQU 12      ; cap: 1 + 12 x 0.25 = x4
 
@@ -109,98 +108,94 @@ OppBump:
     ld a, [NGP_FLAG]
     and a
     jr z, .done
-    cp MAX_CYCLES + 1
+    cp MAX_CYCLES
     jr c, .cyc
-    ld a, MAX_CYCLES
+    ld a, MAX_CYCLES    ; everything is maxed at NG++ (cycle 2)
 .cyc
-    ld b, a             ; b = cycles (1..3)
-    add a
-    add b               ; a = 3 * cycles
-    ld c, a
+    ld b, a
+    ld a, [NGP_MODE]
+    bit 0, a
+    jr z, .grad
+    ld b, MAX_CYCLES    ; SELECT x3 mode: max from cycle 1
+.grad                   ; b = effective cycles, 1..2
+    push de
     ld hl, $0020
     add hl, de          ; hl = stats (11 bytes)
+    ld c, 11
+.loop                   ; each stat halfway to 9 at b = 1, all the way at b = 2
     push bc
-    ld b, 11
-.loop
-    ld a, [hl]
-    add c
-    cp STAT_MAX + 1
-    jr c, .ok
-    ld a, STAT_MAX
-.ok
-    ld [hl+], a
-    dec b
-    jr nz, .loop
+    ld e, STAT_MAX
+    call TowardUp
     pop bc
-    ld a, [NGP_AI]
-    bit 0, a
-    jr z, .done
+    inc hl
+    dec c
+    jr nz, .loop
+    pop de
     ; AI: record +1B/+1C/+1D are CPU reaction delays (lower = sharper),
-    ; +1E is a hit/approach chance (higher = more). Per cycle, move each toward
-    ; the strongest story opponent's value (08 07 03 FF) and never past it.
+    ; +1E is a hit/approach chance (higher = more). Each effective cycle moves
+    ; them halfway to the strongest story opponent's values (08 07 03 FF);
+    ; at b = 2 they reach them.
     push de
     ld hl, $001B
     add hl, de
-    ld c, 6
     ld e, $08
-    call DecField
+    call TowardDown
     inc hl
-    ld c, 5
     ld e, $07
-    call DecField
+    call TowardDown
     inc hl
-    ld c, 3
     ld e, $03
-    call DecField
+    call TowardDown
     inc hl
-    ld c, $40
     ld e, $FF
-    call IncField
+    call TowardUp
     pop de
 .done
     pop bc
     ld a, b
     jp $4C58            ; original call, returns to 02:40E6
 
-; [hl] = max(floor e, [hl] - c*b); never raises a value already at/below the floor
-DecField:
+; a = step for distance a with b effective cycles: b = 1 ceil(a/2), b >= 2 a
+AIStep:
+    push bc
+    ld c, a
+    ld a, b
+    cp MAX_CYCLES
+    ld a, c
+    jr nc, .x           ; b >= 2: whole distance
+    srl a
+    adc 0               ; ceil(d/2)
+.x
+    pop bc
+    ret
+
+; [hl] moves down toward floor e by AIStep(distance); never raised
+TowardDown:
     ld a, [hl]
     cp e
     ret c
     ret z
+    sub e               ; distance
+    call AIStep
     push bc
-.l
+    ld c, a
+    ld a, [hl]
     sub c
-    jr c, .fl
-    cp e
-    jr nc, .n
-.fl
-    ld a, e
-.n
-    dec b
-    jr nz, .l
     ld [hl], a
     pop bc
     ret
 
-; [hl] = min(cap e, [hl] + c*b); never lowers a value already at/above the cap
-IncField:
+; [hl] moves up toward cap e by AIStep(distance); never lowered
+TowardUp:
     ld a, [hl]
     cp e
     ret nc
-    push bc
-.l
-    add c
-    jr c, .cp
-    cp e
-    jr c, .n
-.cp
+    ld c, a
     ld a, e
-.n
-    dec b
-    jr nz, .l
+    sub c               ; distance
+    call AIStep
+    add [hl]
     ld [hl], a
-    pop bc
     ret
 
 ; SELECT x2 (stats boost) or x3 (stats + AI boost), then A on a Mario Tour
@@ -261,7 +256,7 @@ NewGamePlus:
     jr nz, .ai
     inc a
 .ai
-    ld [NGP_AI], a      ; AI boost choice
+    ld [NGP_MODE], a      ; AI boost choice
 .done
     pop hl
     pop de

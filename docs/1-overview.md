@@ -50,3 +50,8 @@ v0.4 worked out a boost from your save, and for a typical file it came out far t
 ## New in v0.6: finished stories only, and the Transfer Pak extras
 - **New Game+ needs a finished story.** A file has to have won the Island Open (in singles or doubles). If it hasn't, the second SELECT tap plays the "back" sound instead of the beep, and pressing A just loads your file as usual. After a New Game+ you need to win the Island Open again before the next one.
 - **Transfer Pak extras unlocked.** On the Nintendo 64, Mario Tennis could send four characters (Yoshi, Wario, Waluigi, Bowser) and an extra court to the Game Boy game through the Transfer Pak accessory. Almost nobody can do that now, so the patch unlocks them the first time you reach the main menu, like the Nintendo Switch Online version does.
+
+## Changed in v0.7: two difficulty choices
+- **SELECT twice:** your first New Game+ makes every story opponent halfway between their normal self and the toughest possible opponent, in skills and in how sharply the computer plays. From New Game++ (your second restart) on, every opponent is at the maximum.
+- **SELECT three times:** every opponent is at the maximum from your first New Game+.
+- The old "skills only, normal computer play" choice is gone.

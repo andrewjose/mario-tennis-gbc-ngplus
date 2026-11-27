@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from mtsave import Save, record  # noqa: E402
 
-VERSION = "0.6"
+VERSION = "0.7"
 
 # Byte ranges inside the 0x300-byte main tour block that are carried over.
 KEEP = [
@@ -34,7 +34,7 @@ KEEP = [
 ]
 GENDER_OFF = 0x0B  # record byte: 0 = Alex, 1 = Nina
 NGP_FLAG_OFF = 0x08A  # NG+ count (C88A); the ROM patch makes story opponents harder per cycle
-NGP_AI_OFF = 0x08B    # bit 0: AI boost on (C88B)
+NGP_AI_OFF = 0x08B    # bit 0: "max from cycle 1" mode (C88B; SELECT x3 in game)
 CLEAR_OFF, CLEAR_MASK = 0x1DB, 0x30  # event flags 218/219 = Island Open won (singles/doubles)
 EXP_STEP = 0.25      # ROM patch: NG+ EXP x(1 + 0.25 x cycle), capped at x4 (cycle 12)
 
@@ -81,9 +81,10 @@ def main():
     ap.add_argument("--slot", type=int, default=1, choices=(1, 2, 3))
     ap.add_argument("--template", help="save with a freshly created file (default: built-in)")
     ap.add_argument("--template-slot", type=int, default=1, choices=(1, 2, 3))
-    ap.add_argument("--ai", choices=("on", "off"), default="off", help="AI boost for this NG+ (default off)")
+    ap.add_argument("--max", "--ai", dest="ai", choices=("on", "off"), default="off",
+                    help="on = opponents maxed from cycle 1 (like SELECT x3); off = halfway at NG+, maxed at NG++ (default)")
     ap.add_argument("--force", action="store_true", help="convert even if the story isn't finished (Island Open not won)")
-    ap.add_argument("--set-ai", choices=("on", "off"), help="only change the AI boost of an existing file; no reset")
+    ap.add_argument("--set-max", "--set-ai", dest="set_ai", choices=("on", "off"), help="only switch the max-from-cycle-1 mode of an existing file; no reset")
     a = ap.parse_args()
     if os.path.abspath(a.inp) == os.path.abspath(a.out):
         sys.exit("refusing to overwrite the input save; pick another output name")
@@ -103,7 +104,7 @@ def main():
         s.fix()
         if s.verify():
             sys.exit("internal error, checksum mismatch")
-        print("file %d: AI boost %s (NG+ cycle %d)" % (a.slot, a.set_ai, blk[NGP_FLAG_OFF]))
+        print("file %d: max-from-cycle-1 mode %s (NG+ cycle %d)" % (a.slot, a.set_ai, blk[NGP_FLAG_OFF]))
         s.save(a.out)
         return
     if not (s.block(2 * slot)[CLEAR_OFF] & CLEAR_MASK) and not a.force:
@@ -124,7 +125,7 @@ def main():
     after = record(s.block(2 * slot), 0x100)
     assert before["raw"] == after["raw"]
     blk = s.block(2 * slot)
-    print("NG+ v%s  file %d: %s Lv%d, partner %s Lv%d, NG+ cycle %d, AI boost %s, EXP x%.3g" % (
+    print("NG+ v%s  file %d: %s Lv%d, partner %s Lv%d, NG+ cycle %d, max mode %s, EXP x%.3g" % (
         VERSION, a.slot, after["name"], blk[0x118], record(blk, 0x140)["name"], blk[0x158],
         blk[NGP_FLAG_OFF], a.ai, exp_mult(blk[NGP_FLAG_OFF])))
     s.save(a.out)

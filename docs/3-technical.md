@@ -330,3 +330,8 @@ k is in eighths: 10/8 = 1.25 × (remaining / earned). Division is repeated 24-bi
 - The Transfer Pak receive path (`03:56B5`: data into `D500`, stored as save block 11) sets global flags 62, 10, 11, 12, 13 (`de` = `07C0`, `0140`, `0160`, `0180`, `01A0`) when the received data is non-zero. A sample save with only Transfer Pak data has `A041` = `3C`, `A047` = `02`.
 - Hook `3B:5617` (main-menu setup, was `call $5968`) → `TpUnlock` (`3B:7F60`): if flag 10 is clear, farcall set for the five flags, then `jp $5968`.
 - Test: Andrew's save on the patched ROM → after the main menu, `A041` = `3E`, `A047` = `02`, checksums verify; Exhibition character select shows the extra characters (Yoshi, Wario visible on the first page) vs the base ROM's smaller roster. The bank-1 header mirror isn't touched by the set routine (same as the game's own receive path).
+
+## v0.7: difficulty modes
+- `C88B` bit 0 now means "max from cycle 1" (SELECT ×3, converter `--max on`). Old v0.3–v0.6 files with the AI boost on become max mode.
+- `OppBump`: b = min(`C88A`, 2), or 2 if `C88B` bit 0. Stats `+20..+2A`: `TowardUp` to 9. AI `+1B/+1C/+1D`: `TowardDown` to `08/07/03`; `+1E`: `TowardUp` to `FF`. Step = ceil(d/2) at b = 1, d at b ≥ 2 (`AIStep`). Fields already past the cap are left alone.
+- Test (junior-class opponent `$23`): cycle 0 `1F 1F 0E 28` / `02 01 01 00…`; cycle 1 stepped `13 13 08 94` / `06 05 05 05…`; cycle 2+ and max mode `08 07 03 FF` / all `09`. Ranking matches run at cycle 1 (win) and 2 (loss).

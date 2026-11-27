@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.7 — 2026-11-27
+- **SELECT ×2:** stepped difficulty — NG+ moves every opponent stat and AI value halfway to max; NG++ and later are fully maxed.
+- **SELECT ×3:** fully maxed from cycle 1.
+- Replaces v0.3–v0.6's +3 stats per cycle and optional AI boost (stats-only mode dropped). Converter: `--max on|off` / `--set-max` (`--ai` / `--set-ai` kept as aliases).
+- Patched ROM CRC32 `93055B0B`.
+
 ## v0.6 — 2026-11-26
 - **NG+ only on a finished story:** Island Open won (event flag 218 or 219). Checked on load and, for the chime, straight from SRAM on the main menu; an unfinished file gets the "back" sound and loads normally. Converter refuses unfinished files unless `--force`.
 - **Transfer Pak content unlocked:** the main menu sets the global flags the N64 Transfer Pak would (Yoshi, Wario, Waluigi, Bowser, extra court), once.

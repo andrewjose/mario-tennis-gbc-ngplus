@@ -2,16 +2,15 @@
 
 Restart Mario Tour (story mode) with your trained character, against tougher opponents.
 
-**v0.6** is a ROM patch plus a save converter:
+**v0.7** is a ROM patch plus a save converter:
 
-- **In-game New Game+.** On the main menu, highlight a Mario Tour file, then:
-  - **SELECT ×2, then A:** New Game+ with the stat boost only.
-  - **SELECT ×3, then A:** New Game+ with the stat boost plus the AI boost.
+- **In-game New Game+.** On the main menu, highlight a finished Mario Tour file, then:
+  - **SELECT ×2, then A (one beep):** opponents get tougher in steps. NG+ moves every story opponent's stats and AI halfway to the maximum; from NG++ (cycle 2) on, they're fully maxed.
+  - **SELECT ×3, then A (two beeps):** opponents are fully maxed from the first New Game+.
   The file restarts the story and keeps your character.
-- **Harder each cycle.** Story opponents get **+3 in every stat per New Game+ cycle** (+3, +6, +9), capped at the game's maximum of 10.
-- **AI boost (optional).** Opponents react faster and go for shots more often each cycle. By cycle 5 every opponent plays like the strongest one in the story.
+- **What "maxed" means.** All 11 skills at the game's top value (10), and the CPU's reaction delays and shot-chance at the strongest story opponent's values.
 - **More EXP each cycle.** NG+ files earn ×1.25 EXP on cycle 1, ×1.5 on cycle 2, and so on (+0.25 per cycle), up to ×4 from cycle 12. Exhibition is unchanged.
-- **Chimes on the main menu.** On a Mario Tour file, the second SELECT tap plays one "decide" beep (NG+), the third plays two beeps (NG+ with the AI boost), and a fourth tap plays the "back" sound (disarmed).
+- **Chimes on the main menu.** On a Mario Tour file, the second SELECT tap plays one "decide" beep (NG+), the third plays two beeps (NG+ maxed from the start), and a fourth tap plays the "back" sound (disarmed).
 - **Finished stories only.** New Game+ only works on a file that has won the Island Open (singles or doubles). On an unfinished file the second SELECT tap plays the "back" sound and A loads the file normally. The converter refuses such files unless you pass `--force`.
 - **Transfer Pak content unlocked.** Yoshi, Wario, Waluigi, Bowser and the extra court, normally sent over from Mario Tennis 64 with the Transfer Pak, are unlocked the first time the main menu opens (as on Nintendo Switch Online).
 - **Unchanged:** Exhibition (no stat, AI or EXP changes).
@@ -24,9 +23,9 @@ Restart Mario Tour (story mode) with your trained character, against tougher opp
 
 ## Patch
 
-- Patch files: `patches/Mario Tennis NG+ v0.6.bps` (or `.ips`)
+- Patch files: `patches/Mario Tennis NG+ v0.7.bps` (or `.ips`)
 - Apply to the clean ROM above.
-- Result: CRC32 `6D08F234`, MD5 `bc1a61d6601c80bcd12c56a9d6cd126d`
+- Result: CRC32 `93055B0B`, MD5 `6f45401301f8d3ec88858c329f010fea`
 
 To build from source, you need RGBDS:
 
@@ -37,7 +36,7 @@ RGBDS=/path/to/rgbds ./build.sh "Mario Tennis (USA).gbc"
 ## In-game New Game+
 
 1. On the main menu, move to the Mario Tour file (1–3).
-2. Press SELECT twice (stats only, one beep) or three times (stats + AI, two beeps), then A. Any other button in between cancels. A fourth tap plays the "back" sound and starts the count over.
+2. Press SELECT twice (stepped, one beep) or three times (maxed now, two beeps), then A. Any other button in between cancels. A fourth tap plays the "back" sound and starts the count over.
 3. You wake up in the dorm on the first day. Your level and stats carry over, and the file menu shows 00:00.
 
 The reset happens as soon as the file loads, and the game saves it right away, so there's no undo. Back up your save first.
@@ -49,9 +48,9 @@ python3 tools/ngplus.py "Mario Tennis (USA).sav" "Mario Tennis (USA) NG+.sav" --
 ```
 
 - `--slot` is the Mario Tour file number (1–3).
-- `--ai on` turns on the AI boost for this New Game+ (default off).
+- `--max on` maxes opponents from cycle 1, like SELECT ×3 (default off = stepped). `--ai` still works as an alias.
 - The converter prints the EXP multiplier the new cycle will get.
-- `--set-ai on|off` only switches the AI boost on an existing file, without resetting anything.
+- `--set-max on|off` only switches that mode on an existing file, without resetting anything.
 - Back up your original save first. The tool refuses to overwrite its input.
 - Rename the output to match your ROM, or load it in your emulator.
 - Requirements: Python 3, no other packages.
