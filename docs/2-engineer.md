@@ -65,3 +65,25 @@ A Game Boy ROM is machine code and data at fixed addresses. To add behavior, we 
 To check the harder opponents and the EXP in a real match, the test script plays a junior-class ranking match headlessly with the same button presses at every NG+ setting. To get a clean win or loss without skill, it nudges the score in RAM: for a loss it sets the CPU one point from victory; for a win it hooks the game's "award a point" function and always gives the point to the player (think of mocking one function in a test).
 
 Results: the opponent's stats and AI values come out bumped exactly as designed, and the match engine's own copy of the AI values matches. EXP for a loss is identical (6) at every setting; for a win it's 106-110 against 110 in a normal game. The small difference comes from how the match played out, since the opponent's EXP-related fields are unchanged.
+
+## v0.4: EXP scaling and the arming chime
+**The problem.** The game's level curve is a lookup table of cumulative EXP per level (Lv99 = 27,669 total). Each level from 35 up costs 350 EXP. Match rewards come from the opponent's own data, not from your level, so in NG+ you replay low-paying early opponents with a high-level character. Andrew's target: both characters max by the end of NG+ cycle one.
+
+**The approach: self-calibrating multiplier.** When NG+ starts, the patch adds up both characters' total EXP. That number is what the first story run paid. One more run of the same story will pay about the same, so the multiplier is roughly `(EXP still needed for both to reach 99) / (EXP earned the first time)`, plus 25% margin. It's computed once, in eighths (one byte in the save), and clamped to ×1..×16. Think of it as sizing a rate limit from one observed run instead of modeling every opponent's payout.
+
+**Where it's applied.** The game hands match EXP to a "share between your two players" screen. Two routines feed that screen: one right after a match, and one that pays out accumulated EXP (training, Transfer Pak). Both are patched with a `call` that multiplies the pool before the screen opens. Exhibition isn't touched.
+
+**Trade-offs.**
+- The game itself pays a bit more per win at high levels (170 at Lv98 vs 110 at Lv12). With the 25% margin, players will usually hit max a little before the end of the run, not exactly at it.
+- Transfer Pak EXP passes through the same payout routine, so it's boosted too.
+- Bigger pools take longer to hand out; holding A drains about 2 EXP per frame.
+
+**Arming chime.** The SELECT-tap latch is updated in the joypad routine, which runs inside the VBlank interrupt. Playing a sound from there could collide with the main program's own sound calls, so the chime is played from the main menu's loop instead. SELECT did nothing there before. The loop already reads the buttons each frame; a `call` in its SELECT branch looks at the latch and plays the menu's own "decide" or "back" sound. It only does this on the row of Mario Tour files.
+
+**Tested headlessly:**
+- The multiplier routine matches the converter's Python version on 42 inputs.
+- The multiply matches on 48 pool/multiplier pairs.
+- Real ranking matches: ×5 turned a 110 win into 550 and a 6 loss into 30.
+- Both characters at Lv99 with a big pool: holding A drains it and the game moves on.
+- Andrew's own save (AJ Lv39, MikelC Lv5): in-game SELECT ×2 + A gives cycle 1, ×8.5. The converter gives the same, and the converted file loads into the dorm.
+- Chimes: the sound calls fire in the right order for every tap pattern, and stay silent off the tour-file row. Not checked by ear.

@@ -11,6 +11,8 @@ random.seed(7)
 pb=PyBoy(rom,window='null',sound_emulated=False); pb.set_emulation_speed(0)
 pb.load_state(open(state,'rb'))
 pb.memory[0xC88A]=int(cyc); pb.memory[0xC88B]=int(ai)
+for kv in (sys.argv[7].split(',') if len(sys.argv)>7 and sys.argv[7] else []):
+    k,v=kv.split('='); pb.memory[int(k,16)]=int(v,16)
 WIN=(outcome=='win')
 def force(ctx):
     if pb.memory[0xC8EB]: pb.memory[0xC8EB]=1

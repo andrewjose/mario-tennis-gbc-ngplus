@@ -34,3 +34,12 @@ The reset happens as soon as the file loads, and the game saves it straight away
   - Tap SELECT three times: they also play smarter, reacting faster and going for shots more often. Each cycle brings them closer to the toughest opponent in the story; from the fifth cycle on they all play like that opponent.
 - **Changing your mind:** the converter can turn the smarter AI on or off for a file without restarting the story.
 - **EXP:** experience per match stays the same as in a normal game.
+
+## New in v0.4: max level by the end of your first New Game+, and a sound when it's ready
+- **Faster leveling on New Game+.** Each level needs more EXP than the last, and New Game+ sends you back to the early, low-paying opponents. Without help you'd level very slowly. Now a New Game+ file earns extra EXP from every match, sized from how far your two characters still have to go. The goal is both reaching the maximum level (99) around the end of that first New Game+ story. You'll likely get there a little before the end. If both characters are already at the top, nothing changes.
+- **How much extra:** it depends on your file. If you earned little EXP the first time, the boost is bigger (up to 16 times normal). Example: a Lv39 player with a Lv5 partner gets 8.5 times the normal EXP.
+- **Handing out EXP takes a little longer.** After a match you share the EXP between your two players as usual. Bigger rewards mean more to hand out, so hold A to speed it up (a few seconds per match).
+- **Sound when arming:** on the main menu, with a Mario Tour file highlighted:
+  - the second SELECT tap plays one beep: New Game+ is ready
+  - the third tap plays two beeps: New Game+ with the smarter opponents
+  - a fourth tap plays the "back" sound: cancelled

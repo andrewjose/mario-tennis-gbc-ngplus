@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4 — 2026-11-26
+- **EXP multiplier on NG+ files** so both characters reach Lv99 around the end of one NG+ run. Set when NG+ starts from the EXP both characters earned on the first run: `ceil(10 × (55338 − E) / E)` eighths, clamped ×1..×16, stored at `C88C`. Applied to match payouts (`1E:6695`) and accumulated/Transfer Pak payouts (`1E:6B40`). Exhibition untouched.
+- **Arming chime** on the main menu's Mario Tour row: SELECT ×2 = one "decide" beep, ×3 = two beeps, a fourth tap = "back" sound.
+- **Converter** sets the same multiplier and prints it.
+- Patched ROM CRC32 `76CB014D`.
+
 ## Testing notes — 2026-11-26 (no ROM change)
 - Self-playtest of v0.3 in real junior-class ranking matches: opponent bumps and AI values confirmed in the live match data, EXP per match the same as NG (loss 6; win 106-110 vs 110). Details in `docs/3-technical.md`.
 - Found the real EXP field: character record `+2C` (u16). It's inside the kept records, so EXP progress carries into NG+.

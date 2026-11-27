@@ -264,3 +264,44 @@ Also checked: the stronger CPU wins forced-loss matches sooner (2470 vs 2620 fra
 | SELECT ×2, then A on an NG+ file | `C88A=2` |
 
 All saves passed checksum checks.
+
+## v0.4: EXP multiplier and arming chime
+
+### Level curve
+- Table at ROM `02:4E7A` (file `0x8E7A`): 3-byte LE cumulative EXP, entry n = total needed for level n+1. Lv1 0, Lv2 15, Lv13 777, Lv35 5276, Lv99 27669, entry 99 = `FFFFFF` sentinel. From Lv35 each level is +350.
+- Character record `+2C..+2E` = total EXP (24-bit LE). The EXP-share screen (bank 1D, WRAM bank 6 `D16D`/`D17C`) writes it back at `1D:6873`.
+
+### Payout paths into the share screen (farcall 1D:[4006] = `1D:682C` → `1D:68A3`)
+| Site | What | Original | Patch |
+|---|---|---|---|
+| `1E:6695` | Match payout, hl = pool | `ld a,h / or l / jr z,$66A9` | `call ExpBoostMatch / nop` |
+| `1E:6B40` | `1E:6AFD`: Transfer Pak (`C9B0`+`C9B2`, × avg-level tier from `1E:6C09`) + accumulators `C8B1`/`C8B3` | `ld a,h / or l / jp z,$6BFA` | `call ExpBoostAcc / nop / nop` |
+| `1B:6438` | Transfer Pak receive screen | — | not patched |
+
+`ExpBoostMatch`/`ExpBoostAcc` (`1E:7B60`/`7B68`): if hl = 0, drop the return address and jump to the original zero target; otherwise `BoostHL` (`1E:7B70`): skip if `C36C` >= 3 (Exhibition) or `C88C` < 9; else hl = min(FFFF, hl × `C88C` >> 3) via 8×16 shift-add into c:hl. Exits with a = h|l (nz).
+
+Note `1E:6C09` is the game's own level multiplier for Transfer Pak EXP: average of `C918`/`C958` levels, <10 ×1, <20 ×1.5, <30 ×2, <40 ×2.5, <50 ×3, <60 ×3.5, else ×4. Match EXP from `1E:693E` also scales mildly with level (`DF95`); observed 110 at Lv12 vs 170 at Lv98 for the same win.
+
+### Multiplier (`C88C`, tour block `+08C`)
+Unreferenced in the ROM and zero in fresh files. Set by `CalcExpK` (`02:5FD6`) at the end of `NewGamePlus`, and by the converter (`exp_k()`):
+```
+E = player +2C (24-bit) + partner +2C   (working records C92C, C96C)
+k = 8                       if E >= 55338 (2 x 27669)
+k = 128                     if E == 0
+k = clamp(ceil(10 * (55338 - E) / E), 8, 128)   otherwise
+```
+k is in eighths: 10/8 = 1.25 × (remaining / earned). Division is repeated 24-bit subtraction, at most 128 iterations. Files from v0.3 and earlier have `C88C` = 0 (x1) until their next NG+.
+
+### Arming chime
+- The joypad routine (`00:02EB`) runs in the VBlank handler (`00:2749` → `27B6`), so `JoyLatch` doesn't play sounds itself. `rst $08` + inline id is the game's sound call (`00:2FB3` → `3297`); ids ≥ `$50` are effects.
+- Main menu loop: bank `3B`, `5626-5653`. It reads `FF91` into `CB0D`; bit 2 (SELECT) used to fall through to `jr $5626`. Cursor: `CB04` column, `CB05` row (row 1 = Mario Tour files 1-3).
+- Patch at `3B:564D`: `call MenuSel / jr $5626 / nop x3`, replacing `bit 2,a / jr nz,$5653 / jr $5626 / jr $5626`. The A (`5655`) and B (`5696`) branches are untouched.
+- `MenuSel` (`3B:7EC0`): if SELECT and `CB05` = 1, compare `CCA0` with `CCA1` (last state chimed). A2: `rst $08 $5F`. A3: `$5F`, 10 frames via `call $2631`, `$5F`. A1 coming from A3: `$62`. Then `CCA1` = `CCA0`. `JoyLatch`'s disarm path and `NewGamePlus` clear `CCA1`.
+- `$5F` is the menu's own A sound (`3B:565A`), `$62` its B sound (`3B:5696`), `$5E` the cursor.
+
+### Tests (v0.4)
+- `CalcExpK` run directly (PyBoy, PC set to `02:5FD6`) on 42 EXP pairs: matches `exp_k()` in every case. `BoostHL` on 48 (pool, k) pairs including FFFF overflow: matches.
+- Ranking match vs Pam (`tools/test/expmatch.py`, extra pokes as a 7th argument): k=8 win → pool 110; k=40 win → 550; k=40 loss → 30; k=128 at Lv98/99 → 2720. With both characters at MAX, holding A drains about 2 EXP/frame and the screen reaches "OK?" (no softlock).
+- `NewGamePlus` called directly: E = 7019+6669, arm A2 → cycle 1, AI 0, k = 31 (×3.9); 3737+3471, A3 → AI 1, k = 67; 27669×2 → k = 8; 500+100 → k = 128; arm A1 → no reset.
+- Andrew's save (`Mario_Tennis_USA.sav`, file 1: AJ Lv39 / 6956 EXP, partner MikelC Lv5 / 196 EXP): in-game SELECT ×2 + A → `C88A=1`, `C88C=68` (×8.5), dorm start. The converter gives the same k, and its output boots to the dorm with `LV39 00:00`.
+- Chime: `rst $08` calls logged by hooking `0008` for 18 taps covering arm, double arm, wrap-around, disarm by D-pad and the top row; all as designed. The audio itself wasn't checked by ear.

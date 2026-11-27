@@ -9,10 +9,18 @@ DEF ARM          EQU $CCA0   ; NG+ arming latch (WRAM, unused by the game)
 DEF ARM1         EQU $A1     ; SELECT pressed once
 DEF ARM2         EQU $A2     ; SELECT x2: armed, NG+ with stats-only boost
 DEF ARM3         EQU $A3     ; SELECT x3: armed, NG+ with stats + AI boost
+DEF ARM_SEEN     EQU $CCA1   ; last latch state the main menu chimed for (WRAM, unused by the game)
+DEF SFX_OK       EQU $5F     ; the menu's "decide" sound (3B:565A)
+DEF SFX_CANCEL   EQU $62     ; the menu's "back" sound (3B:5696)
 DEF NGP_AI        EQU $C88B   ; tour block +08B: bit 0 = AI boost on (set when NG+ starts)
 DEF STAT_MAX      EQU 9       ; raw stat ceiling (shown as 10)
 DEF STAT_BUMP     EQU 3       ; per NG+ cycle (raw)
 DEF MAX_CYCLES    EQU 5       ; by cycle 5 every stat and AI field sits at its cap for every opponent
+DEF NGP_EXPK      EQU $C88C   ; tour block +08C: NG+ EXP multiplier in eighths (0 or 8 = x1), set when NG+ starts
+DEF EXP_P1        EQU $C92C   ; player working record +2C: total EXP, 24-bit LE
+DEF EXP_P2        EQU $C96C   ; partner working record +2C
+DEF EXP_TWO_MAX   EQU 55338   ; 2 x 27669 = both characters at Lv99 (table 02:4E7A, 3 bytes per level)
+DEF EXPK_MAX      EQU 128     ; cap: x16
 
 ; ---------------------------------------------------------------
 ; Hook 0: end of the joypad routine (00:0343, was: ldh [$91],a / ret)
@@ -33,6 +41,7 @@ JoyLatch:
     jr z, .out
     xor a
     ld [ARM], a         ; anything else disarms
+    ld [ARM_SEEN], a
     jr .out
 .sel
     ld a, [ARM]
@@ -207,6 +216,7 @@ NewGamePlus:
     push af
     xor a
     ld [ARM], a         ; one-shot
+    ld [ARM_SEEN], a
     pop af
     cp ARM2
     jr z, .go
@@ -248,11 +258,96 @@ NewGamePlus:
     inc a
 .ai
     ld [NGP_AI], a      ; AI boost choice
+    call CalcExpK
 .done
     pop hl
     pop de
     pop bc
     pop af
+    ret
+
+; NGP_EXPK = clamp(ceil(10 * (EXP_TWO_MAX - E) / E), 8, EXPK_MAX), E = player + partner
+; total EXP. In eighths, that is 1.25x the EXP still needed for both to reach Lv99,
+; divided by what one story run paid the first time (E). 8 = no boost.
+CalcExpK:
+    ld hl, EXP_P1
+    ld a, [hl+]
+    ld e, a
+    ld a, [hl+]
+    ld d, a
+    ld c, [hl]          ; c:de = player EXP
+    ld hl, EXP_P2
+    ld a, [hl+]
+    add e
+    ld e, a
+    ld a, [hl+]
+    adc d
+    ld d, a
+    ld a, [hl]
+    adc c               ; a:de = E
+    ld b, 8
+    jr nz, .store       ; E >= 65536: already past both-at-99
+    ld a, e
+    sub LOW(EXP_TWO_MAX)
+    ld l, a
+    ld a, d
+    sbc HIGH(EXP_TWO_MAX)
+    ld h, a             ; hl = E - max (borrow if E < max)
+    jr nc, .store       ; E >= max: no boost
+    ld a, e
+    or d
+    ld b, EXPK_MAX
+    jr z, .store        ; E = 0
+    ; hl = -(max - E) -> D = max - E
+    xor a
+    sub l
+    ld l, a
+    ld a, 0
+    sbc h
+    ld h, a             ; hl = D
+    ; c:hl = 10 * D  (24-bit)
+    push de
+    ld d, h
+    ld e, l
+    ld c, 0
+    add hl, hl
+    rl c                ; 2D
+    add hl, hl
+    rl c                ; 4D
+    add hl, de
+    jr nc, .n1
+    inc c               ; 5D
+.n1
+    add hl, hl
+    rl c                ; 10D
+    pop de              ; de = E
+    ld b, 0
+.div                    ; b = ceil(c:hl / de), stopping at EXPK_MAX
+    inc b
+    ld a, b
+    cp EXPK_MAX
+    jr z, .store
+    ld a, l
+    sub e
+    ld l, a
+    ld a, h
+    sbc d
+    ld h, a
+    ld a, c
+    sbc 0
+    ld c, a
+    jr c, .lo           ; went negative: done
+    or h
+    or l
+    jr nz, .div         ; still positive: keep going
+.lo
+    ld a, b
+    cp 8
+    jr nc, .store
+    ld b, 8
+.store
+    ld a, b
+    ld [NGP_EXPK], a
     ret
 
 CopyC:
@@ -265,3 +360,131 @@ CopyC:
 
 TemplateSegs:
     INCBIN "src/template_segs.bin"
+
+; ---------------------------------------------------------------
+; EXP boost on NG+ files. Two payout sites feed the EXP-share screen (farcall 1D:[4006]):
+;  Hook 3, 1E:6695: match payout (ranking/story matches). hl = pool. Original:
+;     ld a,h / or l / jr z,$66A9
+;  Hook 4, 1E:6B40: payout of the C8B1/C8B3 accumulators plus Transfer Pak EXP
+;     (1E:6AFD). hl = pool. Original: ld a,h / or l / jp z,$6BFA
+SECTION "hook_exp_match", ROMX[$6695], BANK[$1E]
+    call ExpBoostMatch
+    nop
+
+SECTION "hook_exp_acc", ROMX[$6B40], BANK[$1E]
+    call ExpBoostAcc
+    nop
+    nop
+
+SECTION "exp_code", ROMX[$7B60], BANK[$1E]
+ExpBoostMatch:
+    ld a, h
+    or l
+    jr nz, BoostHL
+    pop af              ; empty pool: drop our return, take the original jr z
+    jp $66A9
+
+ExpBoostAcc:
+    ld a, h
+    or l
+    jr nz, BoostHL
+    pop af              ; empty pool: drop our return, take the original jp z
+    jp $6BFA
+
+; hl = hl * NGP_EXPK / 8 (capped at $FFFF) on NG+ story files; exits with a = h|l, nz
+BoostHL:
+    ld a, [CUR_SLOT]
+    cp 3
+    jr nc, .out         ; Exhibition: untouched
+    ld a, [NGP_EXPK]
+    cp 9
+    jr c, .out          ; 0..8 = x1
+    push bc
+    push de
+    ld b, a
+    ld d, h
+    ld e, l
+    ld hl, 0
+    ld c, 0             ; c:hl = pool * b
+    ld a, 8
+.mul
+    add hl, hl
+    rl c
+    sla b
+    jr nc, .skip
+    add hl, de
+    jr nc, .skip
+    inc c
+.skip
+    dec a
+    jr nz, .mul
+    ld a, 3
+.shr                    ; / 8
+    srl c
+    rr h
+    rr l
+    dec a
+    jr nz, .shr
+    ld a, c
+    and a
+    jr z, .fits
+    ld hl, $FFFF
+.fits
+    pop de
+    pop bc
+.out
+    ld a, h
+    or l                ; nz: pool is not empty
+    ret
+
+; ---------------------------------------------------------------
+; Hook 5: main menu loop (bank 3B). SELECT did nothing there; original:
+;   564D: bit 2,a / jr nz,$5653 / jr $5626 / jr $5626
+; Now SELECT on the tour-file row (CB05 = 1) chimes the arming state:
+; one "decide" beep = NG+, two = NG+ with the AI boost, "back" = disarmed.
+SECTION "hook_menu", ROMX[$564D], BANK[$3B]
+    call MenuSel
+    jr $5626
+    nop
+    nop
+    nop
+
+SECTION "menu_code", ROMX[$7EC0], BANK[$3B]
+MenuSel:
+    ld a, [$CB0D]       ; buttons this frame, as the menu loop read them
+    bit 2, a
+    ret z
+    ld a, [$CB05]       ; cursor row: 1 = the three Mario Tour files
+    cp 1
+    ret nz
+    ld a, [ARM_SEEN]
+    ld c, a
+    ld a, [ARM]
+    ld [ARM_SEEN], a
+    cp ARM2
+    jr z, .one
+    cp ARM3
+    jr z, .two
+    cp ARM1
+    ret nz
+    ld a, c
+    cp ARM3
+    ret nz
+    rst $08             ; wrapped around from x3: disarmed
+    db SFX_CANCEL
+    ret
+.one
+    rst $08
+    db SFX_OK
+    ret
+.two
+    rst $08
+    db SFX_OK
+    ld b, 10
+.wait
+    call $2631          ; one frame
+    dec b
+    jr nz, .wait
+    rst $08
+    db SFX_OK
+    ret
