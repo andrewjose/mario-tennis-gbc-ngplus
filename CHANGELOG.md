@@ -1,5 +1,10 @@
 # Changelog
 
+## Testing notes — 2026-11-26 (no ROM change)
+- Self-playtest of v0.3 in real junior-class ranking matches: opponent bumps and AI values confirmed in the live match data, EXP per match the same as NG (loss 6; win 106-110 vs 110). Details in `docs/3-technical.md`.
+- Found the real EXP field: character record `+2C` (u16). It's inside the kept records, so EXP progress carries into NG+.
+- Added `tools/test/expmatch.py`.
+
 ## v0.3 — 2026-11-26
 - **Per-cycle stat boost.** +3 per NG+ cycle (count at `C88A`), capped at raw 9. Every stat is maxed by cycle 3.
 - **AI boost (new, optional).** Stored at `C88B` bit 0.

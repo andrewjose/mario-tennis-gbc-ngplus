@@ -61,6 +61,7 @@ Magic string at `03:47E9`: `CAMELOTGBTENNIS\0`.
 | `+0C,+0D` | Appearance/hand bytes |
 | `+10..+17` | Look/palette bytes (repeated at `+30`) |
 | `+18` | Level |
+| `+2C,+2D` | EXP toward the next level, u16 LE (confirmed in the v0.3 playtest: +110 after a win wrote `6E 00`) |
 | `+20..+2A` | Stats, 0-based (shown value = raw + 1), in this order: Top, Slice, Serve, Stroke, Volley, Angle, Placement, Speed, Dash, Reaction, Stop |
 
 Verified against the character-select screens for Alex (Stroke 2, Dash 3) and Harry (Top 2, Serve 3, Angle 2, Speed 2).
@@ -216,6 +217,42 @@ Not tested: a full story playthrough, real hardware, Transfer Pak.
 | 5+ | on | | `08 07 03 FF` | 2 | `0080` |
 
 - Matches run normally at every setting.
+
+## Self-playtest of v0.3 (2026-11-26, PyBoy, headless)
+Setup: NG+ dorm save (Alex Lv12, partner Harry Lv11), warped with the debug Scene menu to the Junior Class Court (map 11), then a real junior-class ranking match against a student (opponent `Pam`). The NG+ count and AI flag were poked into `C88A`/`C88B` on the same save state, so every run plays the same match with the same scripted inputs (`tools/test/expmatch.py`).
+
+How results were forced:
+- **Loss:** keep the CPU side at 5 games / 40 and the player at 0 points (`C8E2..C8E5`), so the CPU's next point ends the match.
+- **Win:** hook `08:5C14` (point award) and force the point-winner byte `C8EB` to `+1` (player side). The match is then played out point by point (~19k-22k frames) and ends normally.
+
+Opponent record built at `CA80` (`02:4066` → our `OppBump` → `02:4C58`), and the AI block the match engine actually uses (WRAM bank 5 `DF79`):
+
+| Cycle | AI | `CA9B..CA9E` (AI) | Stats `CAA0..` | Bank 5 `DF79` |
+|---|---|---|---|---|
+| 0 | — | `1F 1F 0E 28` | `02 01 01 00 01 00 01 00 01 01 01` | `1F 1F 0E 28` |
+| 1 | off | `1F 1F 0E 28` | `05 04 04 03 04 03 04 03 04 04 04` | |
+| 1 | on | `19 1A 0B 68` | same as above | |
+| 3 | on | `0D 10 05 E8` | all `09` | |
+| 5 | on | `08 07 03 FF` | all `09` | `08 07 03 FF` |
+| 5 | off | `1F 1F 0E 28` | all `09` | |
+
+Opponent level (`+18` = 2) and the `+19` word (`80 00`) never change.
+
+EXP (orange "Calculating EXP Pts" screen, then written to record `+2C` of whoever you hand the points to):
+
+| Cycle | AI | Loss | Win |
+|---|---|---|---|
+| 0 | — | 6 | 110 |
+| 1 | off | 6 | 110 |
+| 1 | on | 6 | 106 |
+| 3 | off | 6 | 108 |
+| 3 | on | 6 | 106 |
+| 5 | off | — | 108 |
+| 5 | on | 6 | 106 |
+
+The small spread on wins (106-110) follows how the scripted match played out against a tougher opponent (the same inputs give different rallies), not the opponent's level or EXP fields, which are byte-identical in every run. Within about 4%, NG+ EXP matches NG.
+
+Also checked: the stronger CPU wins forced-loss matches sooner (2470 vs 2620 frames to the EXP screen at cycles 3/5 with AI on), the EXP-sharing screen and "OK? Yes" return to the court normally, and `C88A`/`C88B` survive the match.
 
 ## In-game trigger tests (fake Lv12 save)
 

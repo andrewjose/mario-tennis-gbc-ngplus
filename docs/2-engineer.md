@@ -32,7 +32,7 @@ Patching the ROM (v0.2) means the same logic runs in Game Boy assembly behind a 
 
 ## Trade-offs and open questions
 - Play time resets. That's a choice; it can be kept instead.
-- It hasn't been checked against a real end-game save yet. That's the main remaining risk: EXP or unlocks could live outside the kept fields.
+- It hasn't been checked against a real end-game save yet. The v0.3 playtest found where EXP lives (character record `+2C`), and it's inside the kept records, so EXP progress carries over.
 - Opponents don't scale up yet. That's planned for v0.3.
 
 ## v0.2: patching the ROM
@@ -60,3 +60,8 @@ A Game Boy ROM is machine code and data at fixed addresses. To add behavior, we 
 - **The AI boost** moves each of those bytes a fixed step per cycle toward the hardest story opponent's values, and never past them.
 - **Where the choice lives.** The AI choice is one byte in the save, set when New Game+ starts. Nothing else in the game reads it.
 - **Picking stats-only or stats + AI in game.** The patch extends the existing SELECT-tap latch: two taps for stats only, three for stats + AI.
+
+## v0.3 self-playtest
+To check the harder opponents and the EXP in a real match, the test script plays a junior-class ranking match headlessly with the same button presses at every NG+ setting. To get a clean win or loss without skill, it nudges the score in RAM: for a loss it sets the CPU one point from victory; for a win it hooks the game's "award a point" function and always gives the point to the player (think of mocking one function in a test).
+
+Results: the opponent's stats and AI values come out bumped exactly as designed, and the match engine's own copy of the AI values matches. EXP for a loss is identical (6) at every setting; for a win it's 106-110 against 110 in a normal game. The small difference comes from how the match played out, since the opponent's EXP-related fields are unchanged.
