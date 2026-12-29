@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from mtsave import Save, record  # noqa: E402
 
-VERSION = "0.8"
+VERSION = "0.9"
 
 # Byte ranges inside the 0x300-byte main tour block that are carried over.
 KEEP = [

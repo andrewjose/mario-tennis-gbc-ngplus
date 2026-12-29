@@ -11,7 +11,9 @@ DEF ARM2         EQU $A2     ; SELECT x2: armed, NG+ with stats-only boost
 DEF ARM3         EQU $A3     ; SELECT x3: armed, maxed stats + AI from cycle 1
 DEF ARM4         EQU $A4     ; SELECT x4: armed, vanilla AI, stats raised keeping their shape
 DEF ARM5         EQU $A5     ; SELECT x5: armed, vanilla AI, maxed stats from cycle 1
+DEF ARM6         EQU $A6     ; SELECT x6: cancelled (the next SELECT starts over at x2, like ARM1)
 DEF ARM_SEEN     EQU $CCA1   ; last latch state the main menu chimed for (WRAM, unused by the game)
+DEF LBL_SEEN     EQU $CCA2   ; latch state the on-screen label was last drawn for (WRAM, unused by the game)
 DEF SFX_OK       EQU $5F     ; the menu's "decide" sound (3B:565A)
 DEF SFX_CANCEL   EQU $62     ; the menu's "back" sound (3B:5696)
 DEF CLEAR_FLAGS  EQU $C9DB   ; event flags 216-223; bits 5/4 = flags 218/219 (Island Open won)
@@ -24,7 +26,7 @@ DEF EXP_MAX_CYC   EQU 12      ; cap: 1 + 12 x 0.25 = x4
 
 ; ---------------------------------------------------------------
 ; Hook 0: end of the joypad routine (00:0343, was: ldh [$91],a / ret)
-; SELECT taps cycle the latch A1 -> A2 -> ... -> A5 -> A1; any other new press except A disarms.
+; SELECT taps move the latch A1 -> A2 -> ... -> A6 -> A2; any other new press except A disarms.
 SECTION "hook_joy", ROM0[$0343]
     jp JoyLatch
 
@@ -45,15 +47,15 @@ JoyLatch:
     jr .out
 .sel
     ld a, [ARM]
+    cp ARM6
+    jr c, .low
+    ld a, ARM1          ; x7 = x2 again
+.low
     cp ARM1
-    jr c, .first
-    cp ARM5
-    jr nc, .first
+    jr nc, .inc
+    ld a, ARM1 - 1      ; idle: first tap
+.inc
     inc a
-    jr .st
-.first
-    ld a, ARM1
-.st
     ld [ARM], a
 .out
     pop af
@@ -408,6 +410,10 @@ SECTION "hook_menu", ROMX[$564D], BANK[$3B]
 
 SECTION "menu_code", ROMX[$7EC0], BANK[$3B]
 MenuSel:
+    ld a, [ARM]         ; runs every frame of the menu loop: redraw the label
+    ld hl, LBL_SEEN     ; whenever the latch changed (START can disarm too)
+    cp [hl]
+    call nz, LblMain
     ld a, [$CB0D]       ; buttons this frame, as the menu loop read them
     bit 2, a
     ret z
@@ -416,15 +422,13 @@ MenuSel:
     ret nz
 ; a new SELECT during a chime restarts here with the new count
 .state
-    ld a, [ARM_SEEN]
-    ld c, a
     ld a, [ARM]
     ld [ARM_SEEN], a
-    cp ARM1
-    jr z, .one
-    ret c
-    cp ARM5 + 1
-    ret nc
+    call LblMain        ; show the new choice before the beeps
+    cp ARM6
+    jr z, .notclear     ; cancelled
+    cp ARM2
+    ret c               ; first tap: silent
     sub ARM1            ; 1..4 = number of beeps
     ld b, a
     call FileCleared
@@ -450,10 +454,6 @@ MenuSel:
 .pressa
     pop hl              ; drop our return: go straight to the menu's A handler
     jp $5655
-.one
-    ld a, c
-    cp ARM5
-    ret nz              ; wrapped around from x5: disarmed
 .notclear
     rst $08
     db SFX_CANCEL
@@ -538,3 +538,353 @@ TpUnlock:
 .done
     pop de
     jp $5968            ; the call we replaced
+
+; ---------------------------------------------------------------
+; NG+ label (v0.9). The menus' text box is rows 15-17 of the BG map, text in row 16,
+; tile number = ASCII code. WRAM bank 3 holds the shadow map: tiles D000 + 32*row,
+; attributes D400 + 32*row. When there is something to say the box grows one row
+; upward: border in row 14, label in row 15. Nothing in the game sends row 14 again,
+; so DrawLabel also puts the stadium back.
+;  Hook 7, 3B:5A05: end of the main menu redraw (3B:5968, every cursor move)
+;  Hook 8, 3E:531C: end of the Mario Tour "Play Alone / Play Doubles" screen redraw (3E:52B7)
+;  Both were: call $0480 with hl = D1E0, de = 99E0, c = 4 (rows 15-16).
+SECTION "hook_lbl_main", ROMX[$5A05], BANK[$3B]
+    call LblMain
+
+SECTION "lbl_main", ROMX[$7FA8], BANK[$3B]
+LblMain:
+    ld b, 0
+    jp TrampLbl
+
+SECTION "hook_lbl_tour", ROMX[$531C], BANK[$3E]
+    call LblTour
+
+SECTION "lbl_tour", ROMX[$7810], BANK[$3E]
+LblTour:
+    ld b, 1
+    jp TrampLbl
+
+SECTION "tramp_lbl", ROM0[$00C8]
+; call DrawLabel (bank 02) from any bank, then restore the bank. Keeps all registers.
+TrampLbl:
+    push af
+    ldh a, [$FF95]
+    push af
+    ld a, 2
+    ldh [$FF95], a
+    ld [$2000], a
+    call DrawLabel
+    pop af
+    ldh [$FF95], a
+    ld [$2000], a
+    pop af
+    ret
+
+DEF ROW14  EQU $D1C0
+DEF ROW15  EQU $D1E0
+DEF ATTR14 EQU $D5C0
+
+SECTION "lbl_code", ROMX[$6220], BANK[2]
+; b = 0: main menu (file under the cursor, read from SRAM, plus the arming latch)
+; b = 1: after loading a file (C800 block)
+DrawLabel:
+    push af
+    push bc
+    push de
+    push hl
+    ldh a, [$FF96]      ; WRAM bank shadow
+    push af
+    ld a, 3
+    ldh [$FF96], a
+    ldh [$FF70], a
+    ld a, b
+    and a
+    jr nz, .loaded
+    ld a, [ARM]
+    ld [LBL_SEEN], a
+    ld b, a
+    ld a, [$CB05]
+    cp 1                ; the row of Mario Tour files
+    jp nz, .none
+    call FileInfo       ; c = NG+ count, d = mode, e = story-finished flags
+    jp c, .none
+    ld a, b
+    sub ARM1            ; 0 = one tap, 1..4 = x2..x5, 5 = cancelled
+    jr c, .active
+    ld b, a
+    ld a, e
+    and a
+    ld a, b
+    jr z, .unfinished
+    ld hl, TxtAgain
+    and a
+    jr z, .fixed
+    ld hl, TxtCancel
+    cp 5
+    jr nc, .fixed
+    dec a
+    ld d, a             ; chosen mode
+    inc c               ; the cycle that A would start
+    jr nz, .pend
+    dec c
+.pend
+    ld b, "?"
+    jr .show
+.unfinished             ; NG+ will be refused
+    and a
+    jr z, .active
+    cp 5
+    jr nc, .active
+    ld hl, TxtUnfinished
+.fixed
+    push hl
+    call OpenBox
+    pop de
+    ld hl, ROW15 + 1
+    call PutStr
+    jp .send
+
+.loaded
+    ld a, [CUR_SLOT]
+    cp 3
+    jp nc, .none        ; not a Mario Tour file
+    ld a, [NGP_FLAG]
+    ld c, a
+    ld a, [NGP_MODE]
+    ld d, a
+.active
+    ld a, c
+    and a
+    jp z, .none
+    ld b, " "
+.show                   ; b = "?" pending / " " active, c = cycle, d = mode
+    push de
+    call OpenBox
+    ld de, TxtNGP
+    ld hl, ROW15 + 1
+    call PutStr
+    ld a, c
+    call PutNum
+    ld a, b
+    cp "?"
+    jr nz, .sp
+    ld [hl+], a
+    ld a, c
+    cp 100
+    jr nc, .name        ; 18 columns: no room for the space at NG+100 and up
+.sp
+    inc hl
+.name
+    pop de
+    ld a, d
+    and 3
+    push af
+    add a
+    ld e, a
+    ld d, 0
+    push hl
+    ld hl, ModeNames
+    add hl, de
+    ld a, [hl+]
+    ld d, [hl]
+    ld e, a
+    pop hl
+    call PutStr
+    pop af
+    ld de, TxtBoost
+    ld hl, ROW15 + 16   ; right-aligned
+    bit 1, a
+    jr z, .ai
+    ld de, TxtOrig
+    ld hl, ROW15 + 14
+.ai
+    call PutStr
+    jr .send
+
+.none                   ; plain box; give row 14 back if the label had it
+    ld hl, ROW15
+    call BoxTop
+    ld a, [ROW14]
+    cp $02
+    jr nz, .send
+    ld hl, ROW14
+    ld de, Stadium14
+    ld c, 20
+    call CopyDE
+    ld hl, ATTR14
+    ld c, 10
+    ld a, $09
+    call Fill
+    ld c, 10
+    ld a, $29
+    call Fill
+.send
+    ld hl, ATTR14
+    ld de, $B9C0        ; 99C0 in VRAM bank 1
+    ld c, 2
+    call $0480          ; queue a VBlank copy, c x 16 bytes
+    ld hl, ROW14
+    ld de, $99C0
+    ld c, 6             ; rows 14-16
+    call $0480
+    pop af
+    ldh [$FF96], a
+    ldh [$FF70], a
+    pop hl
+    pop de
+    pop bc
+    pop af
+    ret
+
+; border in row 14, empty text line in row 15. Keeps bc.
+OpenBox:
+    push bc
+    ld hl, ATTR14
+    ld c, 20
+    xor a
+    call Fill
+    ld hl, ROW14
+    call BoxTop
+    ld hl, ROW15
+    ld a, $05
+    ld [hl+], a
+    ld c, 18
+    ld a, " "
+    call Fill
+    ld [hl], $06
+    pop bc
+    ret
+
+; top border of the box at hl
+BoxTop:
+    ld a, $02
+    ld [hl+], a
+    ld c, 18
+    ld a, $03
+    call Fill
+    ld [hl], $04
+    ret
+
+Fill:
+    ld [hl+], a
+    dec c
+    jr nz, Fill
+    ret
+
+CopyDE:
+    ld a, [de]
+    inc de
+    ld [hl+], a
+    dec c
+    jr nz, CopyDE
+    ret
+
+; copy the 0-terminated string at de to hl
+PutStr:
+    ld a, [de]
+    and a
+    ret z
+    ld [hl+], a
+    inc de
+    jr PutStr
+
+; a in decimal at hl, no leading zeros. Keeps bc.
+PutNum:
+    push bc
+    ld b, a
+    ld c, 0             ; nonzero once a digit was written
+    ld d, 100
+    call .digit
+    ld d, 10
+    call .digit
+    ld a, b
+    add "0"
+    ld [hl+], a
+    pop bc
+    ret
+.digit
+    ld a, b
+    ld e, "0"
+.sub
+    cp d
+    jr c, .got
+    sub d
+    inc e
+    jr .sub
+.got
+    ld b, a
+    ld a, e
+    cp "0"
+    jr nz, .put
+    inc c
+    dec c
+    ret z               ; leading zero
+.put
+    ld [hl+], a
+    inc c
+    ret
+
+; Mario Tour file under the cursor (CB04 = 0..2), from SRAM (layout: see FileCleared).
+; carry = empty slot; else c = NG+ count, d = mode, e = finished flags (0 = not finished).
+; Keeps b.
+FileInfo:
+    ld a, $0A
+    ld [$0000], a       ; SRAM on
+    xor a
+    ld [$4000], a
+    ld a, [$CB04]
+    cp 3
+    jr nc, .empty
+    swap a
+    add a
+    add $60
+    ld l, a
+    ld h, $A0           ; directory entry for block 2n
+    ld a, [hl+]
+    and a
+    jr z, .empty
+    ld a, [hl+]
+    ld [$4000], a
+    ld a, [hl+]
+    ld h, [hl]
+    ld l, a
+    ld de, $A000 + $08A
+    add hl, de
+    ld a, [hl+]
+    ld c, a             ; +08A
+    ld a, [hl]          ; +08B
+    push af
+    ld de, $1DB - $08B
+    add hl, de
+    ld a, [hl]
+    and CLEAR_MASK
+    ld e, a
+    pop af
+    ld d, a
+    and a               ; no carry
+    jr .off
+.empty
+    scf
+.off
+    push af
+    xor a
+    ld [$4000], a
+    ld [$0000], a       ; SRAM off
+    pop af
+    ret
+
+; row 14 of the menu background (its attributes are 09 x10, 29 x10)
+Stadium14:
+    db $2D,$2E,$2F,$30,$31,$32,$32,$32,$32,$3B,$3B,$32,$32,$32,$32,$31,$30,$2F,$2E,$2D
+
+ModeNames:
+    dw .stepped, .maxed, .shape, .maxed
+.stepped  db "STEPPED", 0
+.maxed    db "MAXED", 0
+.shape    db "SHAPE", 0
+TxtNGP:        db "NG+", 0
+TxtBoost:      db "AI+", 0
+TxtOrig:       db "OG AI", 0
+TxtAgain:      db "NG+? SELECT AGAIN", 0
+TxtCancel:     db "NG+ CANCELLED", 0
+TxtUnfinished: db "FINISH STORY FIRST", 0

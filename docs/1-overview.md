@@ -59,3 +59,13 @@ v0.4 worked out a boost from your save, and for a typical file it came out far t
 ## Changed in v0.8: keep the opponents' personalities
 - **SELECT four times:** the computer plays as smartly as in the original game. Opponents get stronger, but the good server is still a good server and the slow one is still comparatively slow.
 - **SELECT five times:** the computer plays as in the original game, with every skill at the maximum.
+
+## New in v0.9: the game tells you which mode you're in
+You no longer have to count SELECT taps. With a Mario Tour file highlighted, the orange text box gets a second line that changes with every tap:
+- `NG+1? STEPPED  AI+`: opponents get stronger in two steps, and the computer plays smarter
+- `NG+1? MAXED    AI+`: everything at the maximum right away, and the computer plays smarter
+- `NG+1? SHAPE  OG AI`: opponents get stronger but keep their strong and weak points; original computer play
+- `NG+1? MAXED  OG AI`: every skill at the maximum; original computer play
+- `NG+ CANCELLED`: sixth tap, nothing will happen
+
+The number is which New Game+ it is. The question mark means "this is what A will start". Once it has started, the same line stays without the question mark every time you highlight that file, and on the Play Alone / Play Doubles screen after it. Files that aren't New Game+ look the same as before.

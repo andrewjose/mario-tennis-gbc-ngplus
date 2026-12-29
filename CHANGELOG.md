@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.9 — 2026-12-28
+- **NG+ mode shown on screen.** The main menu's text box gets a second line on Mario Tour files, updated on every SELECT tap: `NG+1? STEPPED  AI+`, `NG+1? MAXED    AI+`, `NG+1? SHAPE  OG AI`, `NG+1? MAXED  OG AI`, `NG+ CANCELLED`. `AI+` = boosted computer play, `OG AI` = original.
+- Files already on NG+ show their active mode (without the `?`) on the main menu and on the Play Alone / Play Doubles screen. Other files look as before.
+- An unfinished file says `FINISH STORY FIRST` when NG+ is refused.
+- Beeps, tap counts and difficulty are unchanged. Saves from v0.8 work as they are.
+- Patched ROM CRC32 `BE591AAA`.
+
 ## v0.8 — 2026-12-28
 - **SELECT ×4:** original computer play (AI); each opponent skill closes a third of its distance to 10 at NG+, half from NG++, so strengths and weaknesses stay.
 - **SELECT ×5:** original computer play; all skills 10 from the first NG+.

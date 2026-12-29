@@ -105,3 +105,14 @@ Andrew's spec: SELECT ×2 should reach full difficulty by the start of NG++; SEL
 
 ## v0.8: separating stats from AI
 The mode byte is now two bits: bit 0 = max at once, bit 1 = leave the AI values alone. For "keep the shape" (mode 2), each skill moves part of its remaining distance to the cap (round(d/3), later d/2). This never clips and never reorders an opponent's skills. Plain multiplication was rejected: opponents who already have a 10 in one skill could not scale at all.
+
+## v0.9: showing the mode on screen
+**How the menu draws text.** The Game Boy screen is a grid of 8x8 tiles; a "tile map" says which tile goes in each cell, and a parallel attribute map says which palette. The menus keep the font loaded so that tile number = ASCII code, which makes writing text the same as writing a string into a 2D array. The game edits a copy of the map in work RAM (a back buffer) and queues a copy to video RAM during vertical blank, when video RAM is safe to write.
+
+**What was added.** The text box is three rows: border, text, border. When there is something to say, the box grows one row upward: the top border moves to the row above (plain stadium background) and the freed row holds the label. No new graphics, palettes or video memory were needed. The game never redraws that upper row, so the patch also puts the stadium back when the label goes away.
+
+**Where it runs.** Two `call`s to "queue the box for drawing" (main menu, and the Play Alone / Play Doubles screen) now go to one label routine. It is a pure function of state: cursor position, the SELECT latch, and the file's NG+ bytes. On the main menu no file is loaded yet, so it reads those bytes from battery RAM like the v0.6 completion check does. The menu loop also compares the latch with the value last drawn and redraws on any difference, which covers disarming with START, a button that causes no redraw by itself.
+
+**Latch change.** The sixth tap used to return to the "one tap" state. It now has its own state ("cancelled") so the label can say so; the seventh tap still equals two taps.
+
+**Checking for damage.** The old and new ROMs were run side by side with the same button presses, comparing every frame. On files without NG+ all frames and all of video RAM are identical. On an NG+ file nothing above the box differs, and frames without a label are identical.

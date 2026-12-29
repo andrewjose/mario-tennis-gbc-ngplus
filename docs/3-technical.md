@@ -341,3 +341,21 @@ k is in eighths: 10/8 = 1.25 × (remaining / earned). Division is repeated 24-bi
 - Mode 2 (`OppBump.shape`), d = 9 - raw: cycle 1 adds (d+1)/3, cycle 2+ adds d/2. Record `+1B..+1E` untouched.
 - `MenuSel` plays `ARM - A1` beeps 10 frames apart and polls `FF94`: SELECT restarts the chime, A drops to the menu's A handler (`3B:5655`).
 - Patched ROM CRC32 `939A499E`, MD5 `9e1665372de3ecba24aa4c15a79232a9`. Tested: 1280 `OppBump` cases against the table at `02:52CF`; trigger at tap gaps 6-60 frames.
+
+## v0.9: on-screen label
+- Menu BG: map `9800`, LCDC `E7`, SCX/SCY 0. Font at `9000-97FF` bank 0, tile = ASCII. Text box = rows 15-17 (`02 03.. 04` / `05 text 06` / `07 08.. 09`), BG palette 0. Shadow map in WRAM bank 3: tiles `D000 + 32*row`, attributes `D400 + 32*row`.
+- `00:0480`: queue a VBlank copy, `hl` = source, `de` = VRAM destination (bit 13 = VRAM bank 1), `c` = blocks of 16 bytes. Ten slots at `C0A0..C0E8`; the current ROM and WRAM banks (`FF95`/`FF96`) are stored with the request.
+
+| Hook | Was | Now |
+|---|---|---|
+| `3B:5A05` (end of `3B:5968`, main menu redraw on setup and cursor moves) | `call $0480` (`hl=D1E0 de=99E0 c=4`) | `call LblMain` (`3B:7FA8`) |
+| `3E:531C` (end of `3E:52B7`, Play Alone / Play Doubles redraw) | same | `call LblTour` (`3E:7810`) |
+
+- `LblMain`/`LblTour` set `b` = 0/1 and jump to `TrampLbl` (`00:00C8`), which maps bank 2 and calls `DrawLabel` (`02:6220`, 551 bytes with helpers and strings).
+- `DrawLabel`, `b` = 0: `CB05` must be 1; `FileInfo` reads slot `CB04` from SRAM (used flag, block `+08A`, `+08B`, `+1DB & $30`). `b` = 1: `C36C` < 3, then `C88A`/`C88B`.
+- With a label: row 14 (`D1C0`) = border, `D5C0` x20 = palette 0, row 15 (`D1E0`) = `05` + 18 characters + `06`. Without: row 15 = plain border; row 14 is restored from `Stadium14` with attributes `09` x10, `29` x10, only if `D1C0` = `02`. Then two requests: `D5C0` to bank 1 `99C0`, 2 blocks; `D1C0` to `99C0`, 6 blocks.
+- 18 columns: `NG+n`, `?` if pending, a space (dropped for a pending n >= 100), the mode name; `AI+`/`OG AI` right-aligned. `NG+255 SHAPE OG AI` is exactly 18.
+- RAM: `CCA2` = latch value last drawn. `MenuSel` redraws whenever it differs from `CCA0`, and before the beeps.
+- `JoyLatch`: new state `A6` (sixth tap, cancelled); from `A6` the next tap gives `A2`. `NewGamePlus` ignores `A6`.
+- Patched ROM CRC32 `BE591AAA`, MD5 `751365ecf6ff39d45b548b79b96b23e1`.
+- Tests: `tools/test/label.py` (labels for every tap, mode, cycle 9-255, three files, new file, exhibition; frame comparison with v0.8) and `tools/test/sounds.py` (every `rst $08` call with its frame, v0.8 vs v0.9). `OppBump` cases and trigger tests rerun, all pass. Not run on real hardware.
