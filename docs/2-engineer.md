@@ -102,3 +102,6 @@ Results: the opponent's stats and AI values come out bumped exactly as designed,
 
 ## v0.7: stepped vs maxed
 Andrew's spec: SELECT ×2 should reach full difficulty by the start of NG++; SELECT ×3 should be full difficulty at once. Both the 11 stats and the 4 AI bytes now use one rule: each field moves toward its cap by a fraction of the remaining distance — half (rounded up) at effective cycle 1, all of it at effective cycle 2 or more. Effective cycle = min(NG+ count, 2), or 2 straight away in the ×3 mode. Interpolating toward the cap, instead of adding a fixed amount, is what guarantees every opponent (weak or strong) lands exactly on max at NG++.
+
+## v0.8: separating stats from AI
+The mode byte is now two bits: bit 0 = max at once, bit 1 = leave the AI values alone. For "keep the shape" (mode 2), each skill moves part of its remaining distance to the cap (round(d/3), later d/2). This never clips and never reorders an opponent's skills. Plain multiplication was rejected: opponents who already have a 10 in one skill could not scale at all.

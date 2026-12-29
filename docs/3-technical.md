@@ -335,3 +335,9 @@ k is in eighths: 10/8 = 1.25 × (remaining / earned). Division is repeated 24-bi
 - `C88B` bit 0 now means "max from cycle 1" (SELECT ×3, converter `--max on`). Old v0.3–v0.6 files with the AI boost on become max mode.
 - `OppBump`: b = min(`C88A`, 2), or 2 if `C88B` bit 0. Stats `+20..+2A`: `TowardUp` to 9. AI `+1B/+1C/+1D`: `TowardDown` to `08/07/03`; `+1E`: `TowardUp` to `FF`. Step = ceil(d/2) at b = 1, d at b ≥ 2 (`AIStep`). Fields already past the cap are left alone.
 - Test (junior-class opponent `$23`): cycle 0 `1F 1F 0E 28` / `02 01 01 00…`; cycle 1 stepped `13 13 08 94` / `06 05 05 05…`; cycle 2+ and max mode `08 07 03 FF` / all `09`. Ranking matches run at cycle 1 (win) and 2 (loss).
+
+## v0.8: modes 0..3
+- `C88B` = `ARM - ARM2`: 0 stepped, 1 max, 2 shape (vanilla AI), 3 max stats (vanilla AI). `ARM` runs `A1..A5`.
+- Mode 2 (`OppBump.shape`), d = 9 - raw: cycle 1 adds (d+1)/3, cycle 2+ adds d/2. Record `+1B..+1E` untouched.
+- `MenuSel` plays `ARM - A1` beeps 10 frames apart and polls `FF94`: SELECT restarts the chime, A drops to the menu's A handler (`3B:5655`).
+- Patched ROM CRC32 `939A499E`, MD5 `9e1665372de3ecba24aa4c15a79232a9`. Tested: 1280 `OppBump` cases against the table at `02:52CF`; trigger at tap gaps 6-60 frames.

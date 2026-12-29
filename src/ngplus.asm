@@ -8,13 +8,15 @@ DEF JOY_NEW       EQU $FF94   ; buttons newly pressed this frame (A=1, B=2, SELE
 DEF ARM          EQU $CCA0   ; NG+ arming latch (WRAM, unused by the game)
 DEF ARM1         EQU $A1     ; SELECT pressed once
 DEF ARM2         EQU $A2     ; SELECT x2: armed, NG+ with stats-only boost
-DEF ARM3         EQU $A3     ; SELECT x3: armed, NG+ with stats + AI boost
+DEF ARM3         EQU $A3     ; SELECT x3: armed, maxed stats + AI from cycle 1
+DEF ARM4         EQU $A4     ; SELECT x4: armed, vanilla AI, stats raised keeping their shape
+DEF ARM5         EQU $A5     ; SELECT x5: armed, vanilla AI, maxed stats from cycle 1
 DEF ARM_SEEN     EQU $CCA1   ; last latch state the main menu chimed for (WRAM, unused by the game)
 DEF SFX_OK       EQU $5F     ; the menu's "decide" sound (3B:565A)
 DEF SFX_CANCEL   EQU $62     ; the menu's "back" sound (3B:5696)
 DEF CLEAR_FLAGS  EQU $C9DB   ; event flags 216-223; bits 5/4 = flags 218/219 (Island Open won)
 DEF CLEAR_MASK   EQU $30
-DEF NGP_MODE      EQU $C88B   ; tour block +08B: bit 0 = SELECT x3 "max from cycle 1" (set when NG+ starts)
+DEF NGP_MODE      EQU $C88B   ; tour block +08B = ARM - ARM2: bit 0 = max from cycle 1, bit 1 = vanilla AI
 DEF STAT_MAX      EQU 9       ; raw stat ceiling (shown as 10)
 DEF MAX_CYCLES    EQU 2       ; stats and AI fully maxed at NG++ (cycle 2)
 DEF EXP_STEP8     EQU 2       ; EXP multiplier step per NG+ cycle, in eighths: +0.25x
@@ -22,7 +24,7 @@ DEF EXP_MAX_CYC   EQU 12      ; cap: 1 + 12 x 0.25 = x4
 
 ; ---------------------------------------------------------------
 ; Hook 0: end of the joypad routine (00:0343, was: ldh [$91],a / ret)
-; SELECT taps cycle the latch A1 -> A2 -> A3 -> A1; any other new press except A disarms.
+; SELECT taps cycle the latch A1 -> A2 -> ... -> A5 -> A1; any other new press except A disarms.
 SECTION "hook_joy", ROM0[$0343]
     jp JoyLatch
 
@@ -44,16 +46,13 @@ JoyLatch:
 .sel
     ld a, [ARM]
     cp ARM1
-    jr z, .to2
-    cp ARM2
-    jr z, .to3
+    jr c, .first
+    cp ARM5
+    jr nc, .first
+    inc a
+    jr .st
+.first
     ld a, ARM1
-    jr .st
-.to2
-    ld a, ARM2
-    jr .st
-.to3
-    ld a, ARM3
 .st
     ld [ARM], a
 .out
@@ -114,6 +113,9 @@ OppBump:
 .cyc
     ld b, a
     ld a, [NGP_MODE]
+    and 3
+    cp 2
+    jr z, .shape        ; SELECT x4: raise stats, keep their shape, leave AI alone
     bit 0, a
     jr z, .grad
     ld b, MAX_CYCLES    ; SELECT x3 mode: max from cycle 1
@@ -131,6 +133,9 @@ OppBump:
     dec c
     jr nz, .loop
     pop de
+    ld a, [NGP_MODE]
+    bit 1, a
+    jr nz, .done        ; SELECT x5: vanilla AI
     ; AI: record +1B/+1C/+1D are CPU reaction delays (lower = sharper),
     ; +1E is a hit/approach chance (higher = more). Each effective cycle moves
     ; them halfway to the strongest story opponent's values (08 07 03 FF);
@@ -154,6 +159,42 @@ OppBump:
     pop bc
     ld a, b
     jp $4C58            ; original call, returns to 02:40E6
+
+; each stat closes part of its distance d to 9: round(d/3) at cycle 1,
+; floor(d/2) from cycle 2. Order between an opponent's stats is preserved.
+.shape                  ; b = cycles, 1..2
+    push de
+    ld hl, $0020
+    add hl, de
+    ld c, 11
+.sloop
+    ld a, STAT_MAX
+    sub [hl]            ; a = d
+    jr c, .snext
+    ld e, a
+    ld a, b
+    cp MAX_CYCLES
+    ld a, e
+    jr nc, .half
+    inc a               ; (d + 1) / 3
+    ld e, $FF
+.third
+    inc e
+    sub 3
+    jr nc, .third
+    ld a, e
+    jr .sadd
+.half
+    srl a
+.sadd
+    add [hl]
+    ld [hl], a
+.snext
+    inc hl
+    dec c
+    jr nz, .sloop
+    pop de
+    jr .done
 
 ; a = step for distance a with b effective cycles: b = 1 ceil(a/2), b >= 2 a
 AIStep:
@@ -198,9 +239,9 @@ TowardUp:
     ld [hl], a
     ret
 
-; SELECT x2 (stats boost) or x3 (stats + AI boost), then A on a Mario Tour
+; SELECT x2..x5 (see the ARM constants), then A on a Mario Tour
 ; file: restart the story keeping both character records and the file ID,
-; then bump the NG+ count and record the AI choice.
+; then bump the NG+ count and record the difficulty mode.
 NewGamePlus:
     push af
     push bc
@@ -213,16 +254,15 @@ NewGamePlus:
     ld [ARM_SEEN], a
     pop af
     cp ARM2
-    jr z, .go
-    cp ARM3
-    jr nz, .done
-.go
+    jr c, .done
+    cp ARM5 + 1
+    jr nc, .done
     ld b, a
     ld a, [CLEAR_FLAGS] ; only on a completed story (Island Open won, singles or doubles)
     and CLEAR_MASK
     ld a, b
     jr z, .done
-    ld b, a             ; ARM2 / ARM3
+    ld b, a             ; ARM2..ARM5
     ld a, [NGP_FLAG]    ; previous NG+ count (inside the reset range)
     ld c, a
     push bc
@@ -251,12 +291,8 @@ NewGamePlus:
 .store
     ld [NGP_FLAG], a    ; NG+ cycle count
     ld a, b
-    cp ARM3
-    ld a, 0
-    jr nz, .ai
-    inc a
-.ai
-    ld [NGP_MODE], a      ; AI boost choice
+    sub ARM2
+    ld [NGP_MODE], a    ; difficulty mode 0..3
 .done
     pop hl
     pop de
@@ -362,7 +398,7 @@ BoostHL:
 ; Hook 5: main menu loop (bank 3B). SELECT did nothing there; original:
 ;   564D: bit 2,a / jr nz,$5653 / jr $5626 / jr $5626
 ; Now SELECT on the tour-file row (CB05 = 1) chimes the arming state:
-; one "decide" beep = NG+, two = NG+ with the AI boost, "back" = disarmed.
+; SELECT xN = N-1 "decide" beeps (N = 2..5), "back" = disarmed.
 SECTION "hook_menu", ROMX[$564D], BANK[$3B]
     call MenuSel
     jr $5626
@@ -378,46 +414,49 @@ MenuSel:
     ld a, [$CB05]       ; cursor row: 1 = the three Mario Tour files
     cp 1
     ret nz
+; a new SELECT during a chime restarts here with the new count
+.state
     ld a, [ARM_SEEN]
     ld c, a
     ld a, [ARM]
     ld [ARM_SEEN], a
-    cp ARM2
-    jr z, .armed
-    cp ARM3
-    jr z, .armed
     cp ARM1
-    ret nz
-    ld a, c
-    cp ARM3
-    ret nz
-    rst $08             ; wrapped around from x3: disarmed
-    db SFX_CANCEL
-    ret
-.armed
+    jr z, .one
+    ret c
+    cp ARM5 + 1
+    ret nc
+    sub ARM1            ; 1..4 = number of beeps
     ld b, a
     call FileCleared
-    jr z, .notclear
-    ld a, b
-    cp ARM3
-    jr z, .two
+    jr z, .notclear     ; not a finished story: NG+ won't happen, say so
+.beep
     rst $08
     db SFX_OK
-    ret
-.notclear               ; not a finished story: NG+ won't happen, say so
+    dec b
+    ret z
+    ld c, 10
+.wait
+    push bc
+    call $2631          ; one frame
+    pop bc
+    ldh a, [JOY_NEW]
+    bit 0, a
+    jr nz, .pressa      ; don't lose an A press during the chime
+    bit 2, a
+    jr nz, .state
+    dec c
+    jr nz, .wait
+    jr .beep
+.pressa
+    pop hl              ; drop our return: go straight to the menu's A handler
+    jp $5655
+.one
+    ld a, c
+    cp ARM5
+    ret nz              ; wrapped around from x5: disarmed
+.notclear
     rst $08
     db SFX_CANCEL
-    ret
-.two
-    rst $08
-    db SFX_OK
-    ld b, 10
-.wait
-    call $2631          ; one frame
-    dec b
-    jr nz, .wait
-    rst $08
-    db SFX_OK
     ret
 
 ; z = the Mario Tour file under the cursor (CB04 = 0..2) has not finished the story.

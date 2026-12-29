@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.8 — 2026-12-28
+- **SELECT ×4:** original computer play (AI); each opponent skill closes a third of its distance to 10 at NG+, half from NG++, so strengths and weaknesses stay.
+- **SELECT ×5:** original computer play; all skills 10 from the first NG+.
+- SELECT ×2 / ×3 unchanged; chimes are one to four beeps, and a new tap or A during a chime is honored.
+- Converter: `--mode stepped|max|shape|maxstats` and `--set-mode` replace `--max` / `--set-max`.
+- Patched ROM CRC32 `939A499E`.
+
 ## v0.7 — 2026-11-27
 - **SELECT ×2:** stepped difficulty — NG+ moves every opponent stat and AI value halfway to max; NG++ and later are fully maxed.
 - **SELECT ×3:** fully maxed from cycle 1.

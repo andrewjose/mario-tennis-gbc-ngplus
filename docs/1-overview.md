@@ -55,3 +55,7 @@ v0.4 worked out a boost from your save, and for a typical file it came out far t
 - **SELECT twice:** your first New Game+ makes every story opponent halfway between their normal self and the toughest possible opponent, in skills and in how sharply the computer plays. From New Game++ (your second restart) on, every opponent is at the maximum.
 - **SELECT three times:** every opponent is at the maximum from your first New Game+.
 - The old "skills only, normal computer play" choice is gone.
+
+## Changed in v0.8: keep the opponents' personalities
+- **SELECT four times:** the computer plays as smartly as in the original game. Opponents get stronger, but the good server is still a good server and the slow one is still comparatively slow.
+- **SELECT five times:** the computer plays as in the original game, with every skill at the maximum.
